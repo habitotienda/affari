@@ -170,6 +170,10 @@ MIGRATIONS = [
     ("sales", "ticket", "TEXT"), ("sales", "ticket_concept", "TEXT"),
     # Corrección de movimientos: anulado (fecha, NULL = vigente), motivo y última edición. Ver movements.py
     ("sales", "voided_at", "TEXT"), ("sales", "void_reason", "TEXT"), ("sales", "edited_at", "TEXT"),
+    # Historial de comprobantes / presupuestos (receipts.py): cuándo se envió (NULL = sin enviar) y datos del comprobante
+    ("sales", "sent_at", "TEXT"), ("sales", "discount", "REAL NOT NULL DEFAULT 0"),
+    ("sales", "receipt_note", "TEXT"), ("sales", "receipt_concept", "TEXT"),
+    ("quotes", "sent_at", "TEXT"),
 ]
 
 def img_meta(images):

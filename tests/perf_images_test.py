@@ -31,7 +31,7 @@ try:
 except ImportError:
     sys.modules["pydantic"] = NS(BaseModel=object)
 
-tmp = tempfile.mkdtemp(); os.environ["DATABASE_URL"] = f"sqlite:///{tmp}/t.db"; os.environ["GEMINI_API_KEYS"] = "K_TEST_000000000000000001"
+tmp = tempfile.mkdtemp(); os.environ["DATABASE_URL"] = f"sqlite:///{tmp}/t.db"; os.environ["POLLINATIONS"] = "sk_TEST_000000000000000001"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backend"))
 import database as db, app as A, ai_agent as ag, auth_handler as auth
 

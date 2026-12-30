@@ -1,4 +1,4 @@
-"""Asistente IA de Affari (Gemini o Groq con function calling).
+"""Asistente IA de Affari (Pollinations.ai con function calling).
 
 El modelo NO toca la base de datos directamente: solo puede pedir estas herramientas, que se ejecutan acá,
 siempre limitadas al negocio (store_id) del usuario autenticado:
@@ -97,7 +97,7 @@ def _num(v, name):
     return round(n, 2)
 
 def _for_model(img):
-    """Copia liviana (máx. 768 px) de la foto solo para que la mire el modelo: menos datos a Gemini = respuesta más rápida. Lo que se guarda es la original."""
+    """Copia liviana (máx. 768 px) de la foto solo para que la mire el modelo: menos datos al modelo = respuesta más rápida. Lo que se guarda es la original."""
     try:
         from PIL import Image
         b64 = img.split(";base64,", 1)[1]
@@ -284,7 +284,7 @@ def converse(u, text, images):
     with db.conn() as c:
         hist = c.execute("SELECT role, content FROM ai_messages WHERE store_id=? ORDER BY id DESC LIMIT ?", (sid, HISTORY_TURNS)).fetchall()[::-1]
         keys = own_keys(c, sid)
-    while hist and hist[0]["role"] != "user":          # Gemini exige que la charla empiece con un turno del usuario
+    while hist and hist[0]["role"] != "user":          # La charla debe empiece con un turno del usuario
         hist = hist[1:]
     contents = [{"role": h["role"], "parts": [{"text": h["content"]}]} for h in hist]
     parts = [{"text": text or "(adjunté fotos)"}]
@@ -343,7 +343,7 @@ def _clean_desc(text):
     return t
 
 def describe_product(u, name, category, image, keys):
-    """Pide a Gemini una descripción comercial a partir del nombre y (opcional) una foto data URL."""
+    """Pide a la IA una descripción comercial a partir del nombre y (opcional) una foto data URL."""
     system = DESC_SYSTEM.format(business=u["business"], btype=u["business_type"])
     parts = [{"text": f"Producto: {name}" + (f"\nCategoría: {category}" if category else "")}]
     if image:
@@ -396,8 +396,8 @@ def make_router(current_user):
             reply, actions = converse(u, text, d.images)
         except gk.AllKeysExhausted:
             return {"code": "no_keys", "actions": [], "reply": "Se agotó la cuota de IA de todas las claves del sistema. "
-                    "Podés seguir ahora agregando tu propia clave de Gemini (gratis en Google AI Studio) o de Groq (gratis en console.groq.com) en «Claves de IA»."}
-        except gk.GeminiError as e:
+                    "Podés seguir ahora agregando tu propia clave de Pollinations (enter.pollinations.ai) en «Claves de IA»."}
+        except gk.AIError as e:
             log.warning("IA: %s %s", e.kind, e)
             raise HTTPException(502, f"El servicio de IA no respondió ({e.kind}: {str(e)[:140]}). Probá de nuevo en un momento.")
         return {"reply": reply, "actions": actions}
@@ -433,8 +433,8 @@ def make_router(current_user):
         try:
             text = describe_product(u, name, cat, image, keys)
         except gk.AllKeysExhausted:
-            raise HTTPException(429, "Se agotó la cuota de IA. Agregá tu propia clave de Gemini o de Groq en Asistente IA → Claves de IA.")
-        except gk.GeminiError as e:
+            raise HTTPException(429, "Se agotó la cuota de IA. Agregá tu propia clave de Pollinations en Asistente IA → Claves de IA.")
+        except gk.AIError as e:
             log.warning("IA (describe): %s %s", e.kind, e)
             if e.kind == "quota":
                 raise HTTPException(429, "Se agotó la cuota de IA por ahora. Probá en unos minutos o agregá tu clave en Asistente IA.")
@@ -474,14 +474,13 @@ def make_router(current_user):
     @R.post("/keys")
     def add_key(d: KeyIn, u=Depends(current_user)):
         key = d.key.strip()
-        if not re.fullmatch(r"[A-Za-z0-9._\-]{20,200}", key):
-            raise HTTPException(400, "Esa clave no tiene el formato de una clave de Gemini (AIza…) ni de Groq (gsk_…).")
-        who = "Groq" if gk.provider_of(key) == "groq" else "Google"
+        if not re.fullmatch(r"sk_[A-Za-z0-9._\-]{10,200}", key):
+            raise HTTPException(400, "Esa clave no tiene el formato de una clave secreta de Pollinations (sk_…).")
         try:
             gk.verify_key(key)
-        except gk.GeminiError as e:
+        except gk.AIError as e:
             if e.kind in ("invalid", "fatal", "model"):
-                raise HTTPException(400, f"{who} rechazó esa clave. Revisá que esté bien copiada y activa.")
+                raise HTTPException(400, f"Pollinations rechazó esa clave. Revisá que esté bien copiada y activa.")
             if e.kind != "quota":
                 raise HTTPException(502, "No pudimos verificar la clave ahora. Probá de nuevo en un momento.")
         with db.conn() as c:

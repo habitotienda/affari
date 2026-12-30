@@ -83,7 +83,7 @@ def finish(raw_b64):
         url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
         if len(url) <= MAX_DATA_URL:
             return url
-    raise gk.GeminiError("fatal", "La imagen generada es demasiado pesada.")
+    raise gk.AIError("fatal", "La imagen generada es demasiado pesada.")
 
 # ---------------------------------------------------------------- Cloudflare
 def _multipart(fields, files):
@@ -105,14 +105,14 @@ def _classify(status, body):
     msg, code = str(e0.get("message") or body[:200]), e0.get("code")
     low = msg.lower()
     if status == 429 or code == 4006 or "neurons" in low or "daily" in low and "allocation" in low:
-        return gk.GeminiError("quota", msg, 3 * 3600, status)
+        return gk.AIError("quota", msg, 3 * 3600, status)
     if status in (401, 403) or code in (9106, 10000):
-        return gk.GeminiError("invalid", msg, 6 * 3600, status)
+        return gk.AIError("invalid", msg, 6 * 3600, status)
     if status == 404 or code in (5007, 7000) or "no such model" in low or "model not found" in low:
-        return gk.GeminiError("model", msg, 0, status)
+        return gk.AIError("model", msg, 0, status)
     if status >= 500:
-        return gk.GeminiError("transient", msg, 20, status)
-    return gk.GeminiError("fatal", msg, 0, status)
+        return gk.AIError("transient", msg, 20, status)
+    return gk.AIError("fatal", msg, 0, status)
 
 def _run(model, acct, token, fields, files):
     body, ctype = _multipart(fields, files)
@@ -124,17 +124,17 @@ def _run(model, acct, token, fields, files):
     except urllib.error.HTTPError as e:
         raise _classify(e.code, e.read().decode("utf-8", "replace"))
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise gk.GeminiError("transient", f"Sin conexión con Cloudflare: {e}", 10)
+        raise gk.AIError("transient", f"Sin conexión con Cloudflare: {e}", 10)
     img = (j.get("result") or {}).get("image") if isinstance(j, dict) else None
     if not img:
-        raise gk.GeminiError("fatal", "Cloudflare no devolvió ninguna imagen.")
+        raise gk.AIError("fatal", "Cloudflare no devolvió ninguna imagen.")
     return img
 
 def run_image(prompt, ref=None, size=(OUT_SIDE, OUT_SIDE)):
     """Genera con rotación de cuentas y de modelos. ref: bytes JPEG de la foto de referencia (o None para crear desde cero)."""
     accts = [a for a in accounts() if not gk.cooling("cf:" + a[0])]
     if not accts:
-        raise gk.AllKeysExhausted() if accounts() else gk.GeminiError("fatal", "no_config")
+        raise gk.AllKeysExhausted() if accounts() else gk.AIError("fatal", "no_config")
     fields = {"prompt": prompt, "width": str(size[0]), "height": str(size[1])}
     files = {"input_image_0": ("producto.jpg", ref, "image/jpeg")} if ref else {}
     last = None
@@ -143,7 +143,7 @@ def run_image(prompt, ref=None, size=(OUT_SIDE, OUT_SIDE)):
             for attempt in (1, 2):
                 try:
                     return finish(_run(model, acct, token, fields, files))
-                except gk.GeminiError as e:
+                except gk.AIError as e:
                     last = e
                     log.warning("Imágenes: cuenta %s modelo %s: %s %s", acct[:6] + "…", model, e.kind, str(e)[:160])
                     if e.kind == "transient" and attempt == 1: continue
@@ -193,7 +193,7 @@ def make_router(current_user):
             return run_image(prompt, ref, size)
         except gk.AllKeysExhausted:
             raise HTTPException(429, "Se agotó la cuota diaria gratuita de imágenes. Probá mañana.")
-        except gk.GeminiError as e:
+        except gk.AIError as e:
             log.warning("Imágenes: %s %s", e.kind, e)
             if e.kind == "invalid":
                 raise HTTPException(502, "Cloudflare rechazó las credenciales. Revisá CF_ACCOUNT_ID y CF_API_TOKEN (el token necesita permiso Workers AI).")

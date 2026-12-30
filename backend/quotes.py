@@ -42,7 +42,7 @@ class StatusIn(BaseModel):
 
 
 def _view(r, full=False):
-    d = {k: r[k] for k in ("id", "number", "client_id", "client_name", "client_phone", "subtotal", "discount", "total", "valid_until", "note", "status", "created_at")}
+    d = {k: r[k] for k in ("id", "number", "client_id", "client_name", "client_phone", "subtotal", "discount", "total", "valid_until", "note", "status", "created_at", "sent_at")}
     items = json.loads(r["items"] or "[]")
     d["n_items"] = len(items)
     if full:

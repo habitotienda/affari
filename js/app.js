@@ -52,6 +52,7 @@ const PWA = (() => {
 })();
 
 const refresh = () => renderView(true);
+window.addEventListener('hashchange', () => { if (state.cbFull) { state.cbFull = false; document.body.classList.remove('no-scroll'); } });
 
 /* ---------- Velocidad entre secciones ----------
    Los datos viven en DataStore (js/datastore.js): una pestaña ya visitada se dibuja al instante desde memoria y se actualiza sola de fondo. */
@@ -97,7 +98,7 @@ function setDrawer(open) {
   const app = root.querySelector('.app'); if (!app) return;
   app.classList.toggle('drawer-open', state.drawer);
   document.body.classList.toggle('no-scroll', state.drawer);
-  const b = root.querySelector('#menu'); if (b) b.setAttribute('aria-expanded', String(state.drawer));
+  const b = root.querySelector('.tabbar [data-more]'); if (b) b.setAttribute('aria-expanded', String(state.drawer));
   if (state.drawer) root.querySelector('.nav button.active')?.focus({ preventScroll: true });
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.drawer) setDrawer(false); });
@@ -108,7 +109,6 @@ function renderShell() {
   state.drawer = false; document.body.classList.remove('no-scroll');
   root.innerHTML = `<div class="app">
     <header class="topbar">
-      <button class="icon-btn menu-btn" id="menu" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="sidebar">${icon('menu', 26)}</button>
       <div class="brand">${LOGO_SVG}AFFARI</div>
       <div class="avatar" aria-hidden="true">${initial}</div>
     </header>
@@ -125,7 +125,13 @@ function renderShell() {
         <button class="btn" id="logout">${icon('logout')}Cerrar sesión</button>
       </div>
     </aside>
-    <main class="main" id="view"></main></div>`;
+    <main class="main" id="view"></main>
+    <nav class="tabbar" aria-label="Accesos rápidos">${[['dashboard', 'Inicio', 'dashboard'], ['caja', 'Caja', 'cash'], ['', 'Vender', 'plus'], ['inventario', 'Stock', 'box'], ['', 'Más', 'menu']].map(([id, label, ic]) =>
+      `<button type="button" ${id ? `data-tab="${id}"` : ''} class="${label === 'Vender' ? 'sell' : ''}${state.view === id ? ' active' : ''}" ${label === 'Más' ? 'data-more aria-haspopup="true" aria-expanded="false" aria-controls="sidebar"' : ''}>${label === 'Vender' ? `<i>${icon(ic, 26)}</i>` : icon(ic, 22)}${label}</button>`).join('')}</nav></div>`;
+  root.querySelector('.app').dataset.page = state.view;
+  root.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => go(b.dataset.tab); });
+  root.querySelector('.tabbar .sell').onclick = () => openSaleModal();
+  root.querySelector('.tabbar [data-more]').onclick = () => setDrawer(true);
   root.querySelectorAll('[data-view]').forEach(b => {
     b.onclick = () => go(b.dataset.view);
     const warm = () => DataStore.prefetch(viewPaths(b.dataset.view));          // los datos empiezan a bajar antes del clic
@@ -133,12 +139,11 @@ function renderShell() {
   });
   root.querySelector('#logout').onclick = logout;
   PWA.bindButton(); Billing.bindChip();
-  root.querySelector('#menu').onclick = () => setDrawer(!state.drawer);
   root.querySelector('#menu-close').onclick = () => setDrawer(false);
   root.querySelector('#scrim').onclick = () => setDrawer(false);
-  const side = root.querySelector('#sidebar'); let x0 = null;      // deslizar el cajón hacia la izquierda lo cierra
-  side.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
-  side.addEventListener('touchend', e => { if (x0 !== null && e.changedTouches[0].clientX - x0 < -60) setDrawer(false); x0 = null; }, { passive: true });
+  const side = root.querySelector('#sidebar'); let y0 = null;      // deslizar la hoja hacia abajo la cierra
+  side.addEventListener('touchstart', e => { y0 = side.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  side.addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) setDrawer(false); y0 = null; }, { passive: true });
 }
 function go(view, fromRoute) {
   /* Con el cajón abierto su entrada del historial se REEMPLAZA por la de la sección (así «atrás» no vuelve a un cajón fantasma) */
@@ -150,6 +155,8 @@ function go(view, fromRoute) {
     const on = b.dataset.view === view; b.classList.toggle('active', on);
     on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   });
+  root.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === view));
+  const shell = root.querySelector('.app'); if (shell) shell.dataset.page = view;
   setDrawer(false); window.scrollTo(0, 0);
   renderView();
 }
@@ -164,7 +171,7 @@ async function renderView(silent) {
     else if (view === 'dashboard') drawDashboard(tmp, await api('/dashboard')); else await VIEWS[view](tmp);
     if (tk === state.tk) {
       el.classList.toggle('still', !!silent || performance.now() - t0 < 100);   // render instantáneo → sin animación de entrada
-      el.replaceChildren(...tmp.childNodes); perf(view, t0, silent);
+      el.dataset.page = view; el.replaceChildren(...tmp.childNodes); perf(view, t0, silent);
     }
   } catch (e) { if (e.status === 401) return logout(); if (e.status === 402) { if (tk === state.tk) el.replaceChildren(Billing.lockPanel(view)); return; } if (tk === state.tk) el.innerHTML = `<div class="error">${esc(e.message)}</div>`; }
   finally { clearTimeout(loader); DataStore.end(view, deps); }
@@ -209,6 +216,11 @@ function drawDashboard(el, d) {
 }
 
 async function boot() {
+  const reset = location.hash.match(/^#reset=([\w.-]+)$/);
+  if (reset) {                                                 // enlace del correo de recuperación
+    history.replaceState(null, '', location.pathname);
+    return renderReset(root, reset[1], () => { location.href = '/'; });
+  }
   if (Session.token) {
     DataStore.prefetch(['/dashboard']);                       // el dashboard baja en paralelo con /me (antes iban uno detrás del otro)
     try { state.user = await api('/me'); state.view = initialView(); renderShell(); renderView(); warmIdle(); Billing.afterLogin(); return; }

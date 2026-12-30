@@ -94,7 +94,10 @@ function renderAuth(root, onSuccess, startMode = 'login', onBack = null) {
       ev.currentTarget.innerHTML = icon(show ? 'eyeoff' : 'eye');
     };
     if (onBack) $('back').onclick = onBack;
-    if (login) $('forgot').onclick = () => showErr('La recuperación por email se activa al conectar un servicio de correo.');
+    if (login) $('forgot').onclick = () => {
+      const typed = $('identifier').value.trim();
+      emailForm($('authForm'), typed.includes('@') ? typed : '', draw);
+    };
     GoogleAuth.mount($('gsi'), {                                   // botón «Continuar con Google» (solo si el servidor lo tiene configurado)
       text: login ? 'signin_with' : 'signup_with', onError: showErr,
       onResult: data => data.token ? (Session.save(data.token), onSuccess(data.user)) : GoogleAuth.profileStep($('authForm'), data, onSuccess, draw)
@@ -112,4 +115,55 @@ function renderAuth(root, onSuccess, startMode = 'login', onBack = null) {
     };
   };
   draw();
+}
+
+/* ---------- Recuperar contraseña (el correo lo envía el servidor con Brevo) ---------- */
+function simpleForm(form, { title, sub, fields, action, back, send }) {
+  form.innerHTML = `<h1>${title}</h1><p class="sub">${sub}</p><div class="error hidden" role="alert"></div>
+    ${fields}<button class="btn btn-primary" type="submit">${action}</button>
+    <p class="switch"><button type="button" class="link" data-back>Volver a iniciar sesión</button></p>`;
+  const err = form.querySelector('.error');
+  form.querySelector('[data-back]').onclick = back;
+  form.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
+    const i = form.querySelector('#' + b.dataset.toggle), show = i.type === 'password';
+    i.type = show ? 'text' : 'password'; b.innerHTML = icon(show ? 'eyeoff' : 'eye');
+  });
+  form.onsubmit = async ev => {
+    ev.preventDefault(); err.classList.add('hidden');
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+    try { await send(); } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); btn.disabled = false; }
+  };
+}
+const doneScreen = (form, title, text, back) => {
+  form.innerHTML = `<h1>${title}</h1><p class="sub" role="status">${text}</p><button type="button" class="btn btn-primary" data-back>Iniciar sesión</button>`;
+  form.querySelector('[data-back]').onclick = back;
+};
+function emailForm(form, email, back) {
+  simpleForm(form, {
+    title: 'Recuperá tu contraseña', sub: 'Te mandamos un enlace para elegir una nueva.',
+    fields: textField('fpEmail', 'Email de tu cuenta', 'mail', 'tu@email.com', 'email'), action: 'Enviar enlace', back,
+    send: async () => {
+      await api('/auth/forgot', { method: 'POST', body: { email: form.querySelector('#fpEmail').value.trim() } });
+      doneScreen(form, 'Revisá tu correo', 'Si ese email tiene una cuenta, en unos minutos te llega el enlace. Mirá también en spam.', back);
+    }
+  });
+  form.querySelector('#fpEmail').value = email;
+}
+function renderReset(root, token, back) {
+  root.innerHTML = `<div class="auth"><aside class="auth-brand"><div class="brand">${LOGO_SVG}AFFARI</div>
+    <div><h2>Tu negocio en orden, tus cuentas claras.</h2></div><span></span></aside>
+    <main class="auth-form-wrap"><form class="auth-card"></form></main></div>`;
+  const form = root.querySelector('form');
+  simpleForm(form, {
+    title: 'Elegí tu contraseña nueva', sub: 'Usá al menos 8 caracteres.',
+    fields: passField('newPass', 'Contraseña nueva') + passField('newPass2', 'Repetila'), action: 'Guardar contraseña', back,
+    send: async () => {
+      const a = form.querySelector('#newPass').value;
+      if (a !== form.querySelector('#newPass2').value) throw new Error('Las contraseñas no coinciden.');
+      await api('/auth/reset', { method: 'POST', body: { token, password: a } });
+      Session.clear();
+      doneScreen(form, 'Contraseña cambiada', 'Ya podés entrar con la nueva.', back);
+    }
+  });
+  form.querySelectorAll('input').forEach(i => i.autocomplete = 'new-password');
 }

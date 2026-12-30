@@ -5,3 +5,4 @@
 .q-top{display:flex;justify-content:space-between;gap:10px}.q-top strong{overflow-wrap:anywhere}.q-top b{white-space:nowrap}
 .q-sub{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px;margin-top:3px}
 .q-st{font-weight:700;white-space:nowrap}.q-st.pendiente{color:var(--warn)}.q-st.aceptado{color:var(--primary)}.q-st.rechazado,.q-st.exp{color:var(--danger)}
+.q-filter{margin:0 0 12px}

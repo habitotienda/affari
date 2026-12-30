@@ -1,6 +1,6 @@
 /* Configuración · Horarios de atención */
 .hrs{max-width:640px;margin-top:18px}.hrs-body{padding:18px}.hrs-lead{margin-bottom:12px}
-.hrs-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:13px;background:var(--bg);border:1px solid var(--border);margin:2px 0 14px}
+.hrs-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:4px;font-size:13px;background:var(--bg);border:1px solid var(--border);margin:2px 0 14px}
 .hrs-chip i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .hrs-chip.ok{background:var(--primary-soft);border-color:#A7F3D0}.hrs-chip.ok i{background:#10B981}
 .hrs-chip.warn i{background:#F59E0B}.hrs-chip.closed i{background:#EF4444}

@@ -97,7 +97,30 @@ async function openSaleModal(kind = 'entrada') {
   if (sale) bindProduct(form);
 }
 
+/* Anotar fiado: primero el contacto, después el mismo flujo de la venta (queda como deuda) */
 async function openFiadoModal(pre) {
+  let clients; try { clients = await api('/clients'); } catch (e) { return toast(e.message); }
+  const sell = client => openSaleModal('entrada', { paid: false, fiado: true, client });
+  if (pre?.phone) return sell({ id: pre.id, name: pre.name, phone: pre.phone });     // ya tiene contacto: directo a los productos
+  const find = n => clients.find(c => c.name.toLowerCase() === n.trim().toLowerCase());
+  const { form } = openModal({
+    title: 'Anotar fiado', submit: 'Continuar',
+    html: fld('Cliente', `<input id="fn" list="fl" autocomplete="off" required placeholder="Nombre" value="${esc(pre?.name || '')}"><datalist id="fl">${clients.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>`, 'fn') +
+      fld('Teléfono / WhatsApp *', '<input id="fp" type="tel" required placeholder="351 555 0123">', 'fp') +
+      '<button type="button" class="btn btn-block" data-manual>Anotar solo un monto</button>',
+    onSubmit: async (f, close) => {
+      const name = f.querySelector('#fn').value.trim(), phone = f.querySelector('#fp').value.trim(), digits = phone.replace(/\D/g, '').length;
+      if (!name) throw new Error('Indicá el nombre del cliente.');
+      if (digits < 8 || digits > 15) throw new Error('Revisá el teléfono: ingresalo con código de área.');
+      close(); setTimeout(() => sell({ id: find(name)?.id, name, phone }), 220);
+    }
+  });
+  const fn = form.querySelector('#fn'), fp = form.querySelector('#fp');
+  fn.addEventListener('input', () => { const c = find(fn.value); if (c?.phone) fp.value = c.phone; });
+  form.querySelector('[data-manual]').onclick = () => { const c = { ...pre, name: fn.value, phone: fp.value }; form.querySelector('[data-close]').click(); setTimeout(() => openFiadoManual(c), 220); };
+}
+
+async function openFiadoManual(pre) {
   const [clients, products] = await Promise.all([api('/clients'), api('/products')]);
   const { form } = openModal({
     title: 'Anotar fiado', submit: 'Guardar fiado', wide: true,
@@ -375,10 +398,11 @@ const VIEWS = {
     const cs = await api('/clients'), total = cs.reduce((s, c) => s + c.balance, 0);
     el.innerHTML = head('Cuaderno de Fiados', `${ars(total)} por cobrar · ${cs.filter(c => c.balance > 0).length} clientes con deuda`, `<button class="btn btn-primary" data-fiado>${icon('plus')}Anotar fiado</button>`) + `
       <div class="card tbl-wrap">${cs.length ? `<table><thead><tr><th>Cliente</th><th>Teléfono</th><th>Último movimiento</th><th class="num">Debe</th><th></th></tr></thead><tbody>${cs.map(c => `<tr><td><strong>${esc(c.name)}</strong></td><td class="muted">${esc(c.phone || '—')}</td><td class="muted">${c.last_move ? when(c.last_move) : '—'}</td><td class="num ${c.balance > 0 ? 'neg' : ''}">${ars(c.balance)}</td>
-        <td><div class="act">${c.balance > 0 ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${waLink(c)}">${icon('whatsapp', 16)}Recordar</a><button class="btn btn-sm" data-pay="${c.id}">Cobrar</button>` : ''}<button class="btn btn-sm" data-add="${c.id}">+ Fiado</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Tu cuaderno está vacío. Anotá el primer fiado con el nombre y teléfono del cliente.</div>'}</div>`;
+        <td><div class="act">${c.balance > 0 ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${waLink(c)}">${icon('whatsapp', 16)}Recordar</a><button class="btn btn-sm" data-pay="${c.id}">Cobrar</button>` : ''}<button class="btn btn-sm" data-add="${c.id}">+ Fiado</button>${c.last_move ? `<button class="btn btn-sm" data-hist="${c.id}">Editar</button>` : ''}</div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Tu cuaderno está vacío. Anotá el primer fiado con el nombre y teléfono del cliente.</div>'}</div>`;
     el.querySelector('[data-fiado]').onclick = () => openFiadoModal();
     el.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => openPayModal(cs.find(c => c.id == b.dataset.pay)));
     el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openFiadoModal(cs.find(c => c.id == b.dataset.add)));
+    el.querySelectorAll('[data-hist]').forEach(b => b.onclick = () => openClientFiados(cs.find(c => c.id == b.dataset.hist)));
   },
   async inventario(el) {
     const ps = await api('/products'), low = ps.filter(p => p.stock <= p.min_stock).length;
@@ -393,19 +417,22 @@ const VIEWS = {
   async catalogo(el) {
     const ps = await api('/products'), u = state.user, url = catalogUrl();
     const dr = state.draft ||= { theme: { ...SF_DEF, ...(u.theme || {}) }, logo: u.logo || null, logoDirty: false, dirty: false };
-    const t = dr.theme, tab = state.cbTab ||= 'design', sec = state.cbSec ||= 'marca';
-    const SECS = [['marca', 'Marca', 'store'], ['imagenes', 'Imágenes', 'image'], ['fondo', 'Fondo', 'spark'], ['estilo', 'Estilo', 'sliders']];
+    const t = dr.theme, tab = state.cbTab ||= 'design', sec = state.cbSec ||= 'plantillas';
+    const SECS = [['plantillas', 'Plantillas', 'palette'], ['marca', 'Marca', 'store'], ['imagenes', 'Imágenes', 'image'], ['fondo', 'Fondo', 'spark'], ['estilo', 'Estilo', 'sliders']];
     const preview = () => ({ name: u.business, type: u.business_type, phone: u.phone, logo: dr.logo, theme: dr.theme, hours: state.user.hours });
     const seg = (name, opts, val, cls = '') => `<div class="seg ${cls}">${opts.map(([o, l]) => `<label><input type="radio" name="${name}" value="${o}" ${String(o) === String(val) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
     const B = BD.cards(t);
     const card = (title, body) => `<div class="card"><div class="section-title">${title}</div><div class="cfg-body">${body}</div></div>`;
-    el.innerHTML = head('Catálogo Digital', 'Armá tu tienda online a tu medida y compartila por WhatsApp.', `<button class="btn btn-primary" data-new>${icon('plus')}Nuevo producto</button>`) + `
+    el.innerHTML = head('Catálogo Digital', 'Armá tu tienda online a tu medida y compartila por WhatsApp.', `<button class="btn" data-full>${icon('sliders')}<span>Pantalla completa</span></button><button class="btn btn-primary" data-new>${icon('plus')}Nuevo producto</button>`) + `
       <div class="card share"><code>${esc(url)}</code><button class="btn" data-copy>Copiar Enlace del Catálogo</button><button class="btn" data-qr>Generar Código QR</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Abrir tienda</a></div>
       <div class="cb${state.cbWide ? ' wide' : ''}" data-tab="${tab}">
+        <button type="button" class="cb-exit" data-exit>${icon('close', 18)}Salir de pantalla completa</button>
+        <button type="button" class="cb-peek" data-peek></button>
         <div class="cb-tabs" role="tablist"><button data-t="design" class="${tab === 'design' ? 'active' : ''}">Editar Diseño</button><button data-t="products" class="${tab === 'products' ? 'active' : ''}">Productos (${ps.length})</button><button data-t="preview" class="tab-prev-btn ${tab === 'preview' ? 'active' : ''}">Vista Previa en Vivo</button></div>
         <div class="cb-left">
           <div class="pane pane-design" data-design data-s="${sec}">
             <div class="sec-nav" role="tablist" aria-label="Secciones del diseño">${SECS.map(([k, l, ic]) => `<button type="button" role="tab" data-sec-btn="${k}" class="${k === sec ? 'on' : ''}" aria-selected="${k === sec}">${icon(ic, 16)}<span>${l}</span></button>`).join('')}</div>
+            <div class="sec" data-sec="plantillas">${B.plantillas}</div>
             <div class="sec" data-sec="marca">
               ${card('Logo del comercio', `<div class="logo-row"><div class="logo-prev" data-logoprev></div><div><label class="btn btn-sm" for="logoIn" style="cursor:pointer">Subir logo</label><input id="logoIn" type="file" accept="image/*" hidden><button type="button" class="btn btn-sm btn-danger" data-nologo>Quitar</button><p class="hint" style="margin-top:6px">PNG o JPG. Se ajusta solo y aparece en la cabecera.</p></div></div>`)}
               ${card('Textos', `${fld('Título principal', `<input name="title" maxlength="80" value="${esc(t.title)}" placeholder="${esc(u.business)}">`)}
@@ -424,12 +451,12 @@ const VIEWS = {
             <div class="sec" data-sec="estilo">
               ${B.colores}
               ${B.forma}
-              ${card('Formas y estilos', `<div class="field"><label>Tarjetas de producto</label>${seg('radius', [['sharp', 'Cuadradas 4px'], ['round', 'Redondeadas'], ['industrial', 'Industrial']], t.radius, 'seg3')}</div>
-                <div class="field" style="margin-bottom:0"><label>Grilla en el celular</label>${seg('cols', [[1, '1 columna'], [2, '2 columnas']], t.cols)}</div>`)}
+              ${B.dist}
+              ${card('Esquinas', `<div class="field" style="margin-bottom:0">${seg('radius', [['sharp', 'Rectas'], ['round', 'Redondeadas'], ['industrial', 'Industrial']], t.radius, 'seg3')}</div>`)}
             </div>
             <div class="save-row"><span class="hint" data-dirty>${dr.dirty ? 'Cambios sin guardar' : ''}</span><button class="btn" data-discard ${dr.dirty ? '' : 'hidden'}>Descartar</button><button class="btn btn-primary" data-save>Guardar diseño</button></div>
           </div>
-          <div class="pane pane-products"><div class="card">${ps.length ? ps.map(p => `<div class="prod-row"><div>${p.images[0] ? `<img class="prod-th" src="${esc(sfThumb(p.images[0], 160))}" alt="">` : `<span class="prod-th">${esc(p.name[0].toUpperCase())}</span>`}<div style="min-width:0"><strong>${esc(p.name)}</strong> <span class="pill-stock ${p.active ? '' : 'pill-off'}">${p.active ? 'Activo' : 'Inactivo'}</span><p>${ars(p.price)} · ${p.stock} en stock${p.category ? ' · ' + esc(p.category) : ''} · ${p.images.length} foto${p.images.length === 1 ? '' : 's'}</p></div></div>
+          <div class="pane pane-products">${ps.length ? '<input type="search" class="search-in" data-pq placeholder="Buscar producto para editar…" aria-label="Buscar producto">' : ''}<div class="card">${ps.length ? ps.map(p => `<div class="prod-row" data-row="${p.id}"><div>${p.images[0] ? `<img class="prod-th" src="${esc(sfThumb(p.images[0], 160))}" alt="">` : `<span class="prod-th">${esc(p.name[0].toUpperCase())}</span>`}<div style="min-width:0"><input class="qe qe-name" data-qe="name" value="${esc(p.name)}" maxlength="120" aria-label="Nombre"><div class="qe-line"><label>$<input class="qe" data-qe="price" type="number" min="0" step="any" inputmode="decimal" value="${p.price}" aria-label="Precio"></label><input class="qe" data-qe="category" value="${esc(p.category || '')}" maxlength="40" placeholder="Categoría" aria-label="Categoría"></div><span class="pill-stock ${p.active ? '' : 'pill-off'}">${p.active ? 'Activo' : 'Inactivo'}</span><p>${p.stock} en stock · ${p.images.length} foto${p.images.length === 1 ? '' : 's'}</p></div></div>
             <div class="act"><button class="btn btn-sm" data-edit="${p.id}">Editar</button><button class="btn btn-sm" data-tog="${p.id}">${p.active ? 'Desactivar' : 'Activar'}</button><button class="btn btn-sm btn-danger" data-del="${p.id}" aria-label="Eliminar">${icon('close', 16)}</button></div></div>`).join('') : '<div class="empty">Creá tu primer producto para armar el catálogo.</div>'}</div></div>
         </div>
         <div class="cb-prev"><div class="prev-bar"><strong>Vista Previa en Vivo</strong><div class="seg"><label><input type="radio" name="vp" value="m" ${state.cbWide ? '' : 'checked'}><span>Móvil</span></label><label><input type="radio" name="vp" value="d" ${state.cbWide ? 'checked' : ''}><span>Escritorio</span></label></div></div>
@@ -473,6 +500,23 @@ const VIEWS = {
     el.querySelectorAll('[name=vp]').forEach(r => r.onchange = () => { state.cbWide = r.value === 'd'; cb.classList.toggle('wide', state.cbWide); fitPreview(); });
     fitPreview();
     drawLogo();
+    /* Edición rápida: nombre, precio y categoría se guardan al salir del campo, sin abrir el producto */
+    el.querySelectorAll('[data-qe]').forEach(i => i.onchange = async () => {
+      const p = ps.find(p => p.id == i.closest('[data-row]').dataset.row), k = i.dataset.qe, v = k === 'price' ? Number(i.value) : i.value.trim();
+      if ((k === 'name' && !v) || (k === 'price' && (i.value === '' || !(v >= 0)))) { i.value = p[k]; return toast('Ese valor no es válido'); }
+      try { await api(`/products/${p.id}`, { method: 'PUT', body: { ...p, [k]: v } }); p[k] = v; ctl.update({ products: ps }); toast('Producto actualizado'); }
+      catch (err) { i.value = p[k] ?? ''; toast(err.message); }
+    });
+    const pq = el.querySelector('[data-pq]');
+    if (pq) pq.oninput = () => { const q = pq.value.trim().toLowerCase(); ps.forEach(p => { el.querySelector(`[data-row="${p.id}"]`).hidden = !(p.name + ' ' + (p.category || '')).toLowerCase().includes(q); }); };
+    /* Pantalla completa (editor y vista previa usan toda la ventana) y, en el celular, botón flotante para mirar cómo queda */
+    const setFull = on => { state.cbFull = on; cb.classList.toggle('full', on); document.body.classList.toggle('no-scroll', on); fitPreview(); };
+    el.querySelector('[data-full]').onclick = () => setFull(true); el.querySelector('[data-exit]').onclick = () => setFull(false);
+    setFull(!!state.cbFull);
+    const peek = el.querySelector('[data-peek]');
+    const drawPeek = () => { peek.textContent = state.cbTab === 'preview' ? 'Seguir editando' : 'Ver cómo queda'; };
+    peek.onclick = () => { const to = state.cbTab === 'preview' ? state.cbBack || 'design' : (state.cbBack = state.cbTab, 'preview'); cb.querySelector(`[data-t="${to}"]`).click(); if (to === 'preview') { state.cbWasFull = !!state.cbFull; setFull(true); } else setFull(!!state.cbWasFull); scrollTo(0, 0); cb.scrollTo(0, 0); };
+    cb.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', drawPeek)); drawPeek();
     el.querySelector('[data-new]').onclick = () => openProductModal(); el.querySelector('[data-copy]').onclick = () => copyText(url);
     /* App instalada (PWA): un enlace con target=_blank dentro del alcance abre una ventana nueva SIN historial, y «atrás» cierra la app.
        Navegando en la misma ventana, «atrás» vuelve a #/catalogo. En el navegador común sigue abriendo otra pestaña. */

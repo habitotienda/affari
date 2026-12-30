@@ -1,0 +1,332 @@
+/* Tema visual Affari: se carga al final y ajusta colores, tipografía y la experiencia en celular */
+:root{
+  --bg:#F2F6F4; --border:#DCE6E1; --primary:#08765A; --primary-2:#12A77C; --primary-soft:#E2F5EC;
+  --ink:#0E241D; --muted:#586C65; --pine:#0C2E24; --mint:#8AF0C2;
+  --radius:4px; --shadow:0 1px 2px rgba(12,46,36,.05);
+  --font:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Bricolage Grotesque",var(--font);
+}
+body{font-size:14.5px}
+h1,h2,h3,.kpi strong,.price,.mock .big{font-family:var(--display);letter-spacing:-.015em}
+.btn{border-radius:4px}
+.btn-primary:hover{background:#065F49}
+.input{border-radius:4px}
+.card{border-radius:6px}
+.badge,.pill,.cash-badge,.pill-stock,.low-tag{border-radius:4px}
+.modal{border-radius:8px}
+
+/* Menú lateral */
+.sidebar{background:var(--pine);border:0;color:#fff;overflow-y:auto}
+.sidebar .brand{color:#fff}
+.sidebar .logo-mark path[fill="#0F172A"]{fill:#fff;stroke:#fff}
+.nav{flex:1 0 auto}
+.nav button{color:#B4CDC3;border-radius:4px;font-weight:600}
+.nav button::before{display:none}
+.nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav button.active{background:var(--mint);color:var(--pine)}
+.nav button:not(.active):hover{padding-left:12px}
+.side-foot{border-color:rgba(255,255,255,.12)}
+.side-foot .btn{background:transparent;border-color:rgba(255,255,255,.2);color:#fff}
+.side-foot .btn:hover{background:rgba(255,255,255,.08)}
+.side-foot small{color:#9DBBAF}
+.side-foot .avatar{background:var(--mint);color:var(--pine)}
+.sidebar .icon-btn{color:#fff}
+.sidebar{scrollbar-color:rgba(255,255,255,.2) transparent}
+
+/* Contenido */
+.main{padding:32px 36px;max-width:1360px}
+.page-head h1{font-size:30px;font-weight:700;line-height:1.15}
+.page-head{align-items:center}
+.kpi{padding:20px}
+.kpi strong{font-size:29px;font-weight:700}
+#view[data-page=dashboard] .kpis{grid-template-columns:1.5fr 1fr 1fr 1fr}
+#view[data-page=dashboard] .kpi:first-child{background:var(--pine);border-color:var(--pine);color:#fff}
+#view[data-page=dashboard] .kpi:first-child :is(span,small){color:#B4CDC3}
+#view[data-page=dashboard] .kpi:first-child strong{color:var(--mint);font-size:40px}
+.shortcut{flex-direction:row;align-items:center;gap:12px;padding:12px 14px}
+.shortcut .ico{box-sizing:content-box;padding:9px;border-radius:4px;background:var(--primary-soft)}
+.section-title{font-family:var(--display);font-size:17px}
+tbody tr:hover{background:#F5FAF8}
+.toolbar-row input{border-radius:4px}
+
+/* Portada e ingreso */
+.lp-head{background:rgba(242,246,244,.9)}
+.lp-cta .btn{white-space:nowrap}
+.hero{background:var(--pine);color:#fff}
+.hero .lead,.hero small{color:#B4CDC3}
+.hero .mock{color:var(--ink);border:0}
+.hero .btn-primary{background:var(--mint);border-color:var(--mint);color:var(--pine)}
+.hero .hero-actions .btn:not(.btn-primary){background:transparent;border-color:rgba(255,255,255,.35);color:#fff;text-decoration:none}
+.hero .chip{color:var(--ink)}
+.cta-band{background:var(--pine);border:0;color:#fff}
+.cta-band .btn-primary{background:var(--mint);border-color:var(--mint);color:var(--pine)}
+.auth-brand{background:var(--pine);color:#fff;border:0}
+.auth-brand p{color:#B4CDC3}
+.auth-brand .logo-mark path[fill="#0F172A"]{fill:#fff;stroke:#fff}
+.auth-art{background:#fff;border-radius:6px}
+
+.tabbar{display:none}
+@media(max-width:1100px){#view[data-page=dashboard] .kpis{grid-template-columns:1fr 1fr}}
+
+@media(max-width:900px){
+  .topbar{background:var(--bg);border-color:transparent}
+  .main{padding:8px max(14px,env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .sidebar{border:0}
+  .page-head h1{font-size:25px}
+  .page-head{align-items:flex-start}
+  .btn{min-height:44px}
+
+  /* Barra inferior: lo más usado, al alcance del pulgar */
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:35;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-height:52px;border:0;background:none;color:var(--muted);font:600 11.5px var(--font);cursor:pointer}
+  .tabbar button.active{color:var(--primary)}
+  .tabbar button.active .ico{background:var(--primary-soft);border-radius:4px;box-sizing:content-box;padding:1px 14px}
+  .tabbar .sell i{display:grid;place-items:center;width:54px;height:54px;margin-top:-26px;border-radius:50%;background:var(--primary);color:#fff;border:4px solid #fff;box-sizing:content-box}
+  .app:is([data-page=asistente],[data-page=estudio],[data-page=catalogo]) .tabbar{display:none}
+  .app:is([data-page=asistente],[data-page=estudio],[data-page=catalogo]) .main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
+
+  #view[data-page=dashboard] .kpi:first-child{grid-column:1/-1}
+  #view[data-page=dashboard] .kpi:nth-child(4){grid-column:1/-1}
+  #view[data-page=dashboard] .page-head>.btn,#view[data-page=dashboard] .shortcut[data-sale]{display:none}
+  #view[data-page=dashboard] .shortcuts{grid-template-columns:repeat(3,1fr);gap:8px}
+  #view[data-page=dashboard] .shortcut{flex-direction:column;justify-content:flex-start;text-align:center;font-size:12.5px;line-height:1.25;padding:12px 6px;gap:8px}
+
+  /* Tablas como listas: se ve el monto y el precio sin deslizar de costado */
+  #view:is([data-page=dashboard],[data-page=caja],[data-page=inventario]) :is(table,tbody){display:block;width:100%}
+  #view:is([data-page=dashboard],[data-page=caja],[data-page=inventario]) thead{display:none}
+  #view:is([data-page=dashboard],[data-page=caja],[data-page=inventario]) tbody tr{display:grid;align-items:center;column-gap:8px;row-gap:4px;padding:12px 14px;border-top:1px solid var(--border)}
+  #view:is([data-page=dashboard],[data-page=caja],[data-page=inventario]) tbody td{display:block;border:0;padding:0;white-space:normal;background:transparent;min-width:0}
+
+  #view[data-page=dashboard] tbody tr{grid-template-columns:auto auto 1fr auto}
+  #view[data-page=dashboard] td:nth-child(1){grid-area:1/1/2/4;font-weight:600}
+  #view[data-page=dashboard] td:nth-child(2){grid-area:2/1}
+  #view[data-page=dashboard] td:nth-child(3){grid-area:2/2;color:var(--muted);font-size:13px}
+  #view[data-page=dashboard] td:nth-child(4){grid-area:1/4/3/5}
+
+  #view[data-page=caja] tbody tr{grid-template-columns:auto auto 1fr auto}
+  #view[data-page=caja] td:nth-child(2){grid-area:1/1/2/4;font-weight:600}
+  #view[data-page=caja] td:nth-child(1){grid-area:2/1;font-size:12.5px}
+  #view[data-page=caja] td:nth-child(3){grid-area:2/2}
+  #view[data-page=caja] td:nth-child(4){grid-area:2/3;font-size:12.5px;color:var(--muted)}
+  #view[data-page=caja] td:nth-child(5){grid-area:1/4/3/5}
+  #view[data-page=caja] td:nth-child(6){display:none}
+  #view[data-page=caja] .mv-inline{margin-top:8px}
+
+  #view[data-page=inventario] tbody tr{grid-template-columns:minmax(0,1fr) auto}
+  #view[data-page=inventario] td:nth-child(1){grid-area:1/1/3/2}
+  #view[data-page=inventario] td:nth-child(3){grid-area:1/2}
+  #view[data-page=inventario] td:nth-child(4){grid-area:2/2;text-align:right}
+  #view[data-page=inventario] :is(td:nth-child(2),td:nth-child(5)){display:none}
+
+  .hero{padding:40px 0 64px}.hero h1{font-size:40px}
+}
+@media(max-width:520px){
+  .lp-bar{padding:10px 14px;gap:8px}
+  .lp-brand{font-size:15px;gap:6px}
+  .lp-cta{gap:2px}
+  .hero-actions .btn{width:100%;justify-content:center}
+  #view .kpi strong{font-size:23px}
+  #view[data-page=dashboard] .kpi:first-child strong{font-size:38px}
+}
+
+/* Segunda pasada: fiados y clientes en celular, pantallas más compactas */
+@media(max-width:900px){
+  #view:is([data-page=fiados],[data-page=clientes]) :is(table,tbody){display:block;width:100%}
+  #view:is([data-page=fiados],[data-page=clientes]) thead{display:none}
+  #view:is([data-page=fiados],[data-page=clientes]) tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;height:auto;padding:14px;border-top:1px solid var(--border)}
+  #view:is([data-page=fiados],[data-page=clientes]) tbody td{display:block;border:0;padding:0;height:auto;white-space:normal;text-align:left;background:transparent}
+  #view:is([data-page=fiados],[data-page=clientes]) td:nth-child(1){grid-area:1/1}
+  #view:is([data-page=fiados],[data-page=clientes]) td:nth-child(2){grid-area:2/1;font-size:13px;color:var(--muted)}
+  #view:is([data-page=fiados],[data-page=clientes]) td:nth-child(3){display:none}
+  #view:is([data-page=fiados],[data-page=clientes]) td:nth-child(4){grid-area:1/2/3/3;text-align:right;font-size:17px}
+  #view:is([data-page=fiados],[data-page=clientes]) td:last-child{display:block;grid-area:3/1/4/3;margin-top:8px}
+  #view:is([data-page=fiados],[data-page=clientes]) td .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+  #view:is([data-page=fiados],[data-page=clientes]) td .act>*{flex:1;justify-content:center}
+
+  #view .kpi{padding:13px 14px}
+  #view .kpi strong{margin:3px 0 0}
+  #view .kpi small{display:block;line-height:1.35}
+  #view .kpis{gap:8px;margin-bottom:14px}
+  #view[data-page=dashboard] .kpi:first-child{padding:18px}
+  #view[data-page=caja] .page-head>:last-child:not(:first-child){display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  #view[data-page=caja] .page-head [data-sale]{display:none}
+  #view[data-page=caja] .mv-inline .btn{min-height:34px;padding:4px 10px;font-size:13px;border-color:transparent;background:var(--bg)}
+}
+
+@media(max-width:900px){.app{grid-template-rows:auto 1fr}}
+a.btn{text-decoration:none}
+
+/* ===== Tercera pasada: comodidad y limpieza (celular y computadora) ===== */
+:root{--bg:#F4F7F5;--border:#E2EAE6;--radius:4px;--shadow:0 1px 2px rgba(12,46,36,.04),0 4px 16px -8px rgba(12,46,36,.08)}
+body{font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+td.num,.kpi strong,.price{font-variant-numeric:tabular-nums}
+
+/* Botones y campos más fáciles de tocar y leer */
+.btn{min-height:40px;justify-content:center;transition:background .15s,border-color .15s,box-shadow .15s,transform .1s}
+.btn:active{transform:scale(.98)}
+.btn-sm{min-height:34px;border-radius:4px}
+.btn-primary{box-shadow:0 1px 2px rgba(8,118,90,.25)}
+:is(.input,.toolbar-row input,.field select,.field textarea,.field input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file])){min-height:44px;border-radius:4px;background-color:#fff}
+:is(.input,.toolbar-row input,.field select,.field textarea,.field input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file])):focus{border-color:var(--primary-2);box-shadow:0 0 0 4px rgba(18,167,124,.16);outline:0}
+.icon-btn{min-width:38px;min-height:38px;place-items:center}
+.icon-btn:hover{transform:none}
+.seg span{border-radius:4px}
+
+/* Tarjetas, tablas y estados vacíos */
+.card{border-radius:6px}
+.section-title{padding:16px 20px;gap:12px}
+th{padding:12px 20px;font-size:12.5px}
+td{padding:14px 20px}
+.empty{padding:52px 24px;line-height:1.6}
+.shortcut{min-height:64px}
+.shortcut:hover{transform:none;box-shadow:var(--shadow);background:var(--primary-soft)}
+.shortcut:hover .ico{transform:none;background:#fff}
+
+/* Ventanas y avisos */
+.modal{border-radius:8px;padding:24px}
+.modal-overlay{background:rgba(8,32,25,.48);backdrop-filter:blur(3px)}
+.modal-head{gap:12px}
+.toast{border-radius:6px;padding:12px 18px;box-shadow:0 12px 32px rgba(8,32,25,.22)}
+
+/* Computadora */
+@media(min-width:901px){
+  .main{padding:36px clamp(28px,3.5vw,52px) 56px}
+  .app:not([data-page=asistente],[data-page=estudio],[data-page=catalogo]) .main{margin-inline:auto}
+  .page-head{margin-bottom:28px}
+  .kpis,.shortcuts{gap:16px}
+  .sidebar{padding:22px 14px 18px}
+  .nav{gap:4px}
+  .nav button{min-height:42px}
+}
+
+/* Celular */
+@media(max-width:900px){
+  input,select,textarea{font-size:16px!important} /* evita el zoom automático en iPhone */
+  .topbar{background:rgba(244,247,245,.9);backdrop-filter:blur(12px)}
+  .page-head{margin-bottom:18px;gap:12px}
+  .page-head h1{font-size:26px}
+  .card{border-radius:6px}
+  .btn{min-height:46px}
+  .btn-sm{min-height:40px}
+  .icon-btn{min-width:44px;min-height:44px}
+  .toolbar-row input{width:100%}
+  .section-title{padding:14px 16px}
+  .modal,.modal.wide{border-radius:8px 8px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
+  .tabbar{background:#fff;box-shadow:0 -8px 24px -12px rgba(12,46,36,.18);border-radius:8px 8px 0 0}
+  .tabbar button{font-size:12px}
+  .tabbar .sell i{box-shadow:0 8px 18px -4px rgba(8,118,90,.5)}
+  .nav button{min-height:48px;font-size:15.5px}
+}
+@media(max-width:380px){body{font-size:14px}.page-head h1{font-size:23px}#view .kpi strong{font-size:21px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ===== Relieve 3D: cada pieza tiene un canto sólido y se hunde al presionarla ===== */
+:root{--edge:#C9D8D1;--edge-dark:#04533D;--lift:0 3px 0 var(--edge),0 10px 18px -10px rgba(12,46,36,.35)}
+.card,.kpi,.shortcut{border:1px solid var(--border);border-top-color:#fff;box-shadow:var(--lift)}
+#view[data-page=dashboard] .kpi:first-child{background:linear-gradient(165deg,#164536,var(--pine) 65%);border-top-color:#2E6854;box-shadow:0 4px 0 #061A14,0 14px 24px -12px rgba(6,26,20,.6)}
+.shortcut{transition:transform .1s,box-shadow .1s}
+.shortcut:hover{box-shadow:var(--lift)}
+.shortcut .ico{box-shadow:0 2px 0 var(--edge)}
+.btn,.icon-btn:not(.drawer-close){transition:transform .08s,box-shadow .08s,background-color .15s}
+.btn{border-bottom-color:var(--edge);box-shadow:0 3px 0 var(--edge)}
+.btn-primary{background-image:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,0));border-color:var(--primary);box-shadow:0 3px 0 var(--edge-dark),0 8px 14px -8px rgba(4,83,61,.6)}
+.btn:active,.shortcut:active{transform:translateY(3px);box-shadow:0 0 0 var(--edge)}
+.btn:disabled{transform:none;box-shadow:none}
+.side-foot .btn{box-shadow:0 3px 0 rgba(0,0,0,.35)}
+:is(.input,.toolbar-row input,.field input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),.field select,.field textarea){box-shadow:inset 0 2px 4px rgba(12,46,36,.1)}
+.sidebar{background:linear-gradient(105deg,#123B2E,var(--pine) 55%,#08231B)}
+.nav button.active{box-shadow:0 3px 0 #3E9C73}
+.modal{box-shadow:0 6px 0 var(--edge),0 30px 60px -20px rgba(6,26,20,.55)}
+.toast{box-shadow:0 4px 0 #04130E,0 14px 28px -10px rgba(6,26,20,.5)}
+.avatar{border-radius:4px}
+
+@media(min-width:901px){.sidebar{box-shadow:inset -4px 0 0 rgba(0,0,0,.25)}}
+
+@media(max-width:900px){
+  .topbar .brand{padding-left:8px}
+  .tabbar{border-radius:8px 8px 0 0;border-top:2px solid #fff;box-shadow:0 -3px 0 var(--edge),0 -12px 24px -12px rgba(12,46,36,.3)}
+  .tabbar button:not(.sell):active{transform:translateY(2px)}
+  .tabbar button.active .ico{border-radius:4px;box-shadow:0 2px 0 #B5DDCB}
+  /* El botón Vender sigue circular, ahora como tecla en relieve */
+  .tabbar .sell i{background:radial-gradient(circle at 35% 28%,#25C194,var(--primary) 60%,#056048);box-shadow:0 5px 0 var(--edge-dark),0 12px 18px -4px rgba(4,83,61,.55);transition:transform .08s,box-shadow .08s}
+  .tabbar .sell:active i{transform:translateY(4px);box-shadow:0 1px 0 var(--edge-dark)}
+
+  /* «Más»: el menú sube como hoja desde abajo, con las secciones en teclas */
+  .sidebar{top:auto;right:0;width:100%;height:auto;max-height:86dvh;border-radius:8px 8px 0 0;border-top:2px solid #2E6854;padding:14px 14px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%)}
+  .sidebar .brand{padding:0 2px 12px}
+  .sidebar .nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:none}
+  .sidebar .nav button{flex-direction:column;justify-content:center;gap:6px;min-height:74px;padding:10px 4px!important;font-size:12.5px;text-align:center;background:#17463A;color:#E3F3EC;box-shadow:0 3px 0 #05190F}
+  .sidebar .nav button.active{background:var(--mint);color:var(--pine);box-shadow:0 3px 0 #3E9C73}
+  .sidebar .nav button:active{transform:translateY(3px);box-shadow:none}
+  .sidebar .side-foot{margin-top:18px}
+
+  /* Sin el menú de arriba, la barra inferior tiene que estar en todas las pantallas */
+  .app:is([data-page=asistente],[data-page=estudio],[data-page=catalogo]) .tabbar{display:grid}
+  .app:is([data-page=catalogo]) .main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+  .app[data-page=asistente] .main{padding-bottom:0}
+  .app[data-page=asistente] .ai-wrap{height:calc(100dvh - 220px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:320px}
+  .app[data-page=estudio] .studio{--st-h:calc(100dvh - 124px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .app[data-page=estudio] .main{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+}
+
+/* Ajustes tras revisar las capturas */
+.input input,.input select,.field .input input{box-shadow:none!important}
+.field .input{min-width:0;max-width:100%}
+.field .input input{min-width:0;flex:1}
+@media(max-width:900px){
+  .day-nav{flex-wrap:nowrap}
+  .day-nav .btn{flex:none}
+  .day-nav input[type=date]{flex:1;min-width:0}
+}
+
+/* «+» plano: círculo sin volumen */
+.tabbar .sell i,.tabbar .sell:active i{background:var(--primary);box-shadow:none;transform:none}
+.tabbar .sell:active i{transform:scale(.94)}
+
+@media(max-width:900px){
+  /* Deudas: nombre y monto arriba, acciones abajo a lo ancho */
+  .debt-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px 8px;padding:14px 16px}
+  .debt-row>div:first-child small{display:block}
+  .debt-row .act{display:contents}
+  .debt-row .act>strong{grid-area:1/2;justify-self:end;font-size:18px}
+  .debt-row .act>.btn{width:100%;margin:0}
+  .debt-row .act>strong+button{grid-column:1/-1}
+
+  /* Portada: cabecera y botones limpios */
+  .lp-head .btn,.hero .hero-actions .btn{box-shadow:none;background-image:none}
+  .lp-cta{gap:8px}
+  .lp-cta .btn{min-height:40px;padding:0 12px;font-size:13.5px}
+  .lp-cta .btn-ghost{border:1px solid var(--border);background:#fff}
+  .hero h1{font-size:36px;text-wrap:balance}
+
+  /* Menú «Más»: teclas parejas y pie compacto, entra todo sin deslizar */
+  .sidebar{padding-top:8px}
+  .sidebar::before{content:"";flex:none;width:40px;height:4px;margin:0 auto 6px;background:rgba(255,255,255,.3)}
+  .sidebar .brand{padding-bottom:8px}
+  .sidebar .nav{grid-auto-rows:68px;gap:8px}
+  .sidebar .nav button{min-height:0;gap:5px;font-size:12px;line-height:1.2}
+  .sidebar .side-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:14px;padding-top:14px}
+  .side-foot>*{margin:0}
+  .side-foot #install-app{grid-column:1/-1}
+  .side-foot .cash-badge{grid-column:2}
+  .side-foot .who{grid-column:1;min-width:0;padding:0}
+  .side-foot #logout{grid-column:2;width:auto;padding:0 12px}
+  .side-foot .btn{box-shadow:none}
+}
+
+/* Agregar productos y editar fiados */
+.modal .btn-block+.btn-block{margin-top:10px}
+.mvadd-q{width:100%;margin-bottom:8px}
+.mvadd-list{max-height:40dvh;overflow-y:auto}
+.mvadd-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.mvadd-row[hidden]{display:none}
+.mvadd-row span{flex:1;min-width:0}
+.mvadd-row small,.mvadd-fiado small{display:block;color:var(--muted)}
+.mvadd-row input{width:72px;flex:none;min-height:44px;text-align:center;border:1px solid var(--border);border-radius:4px}
+.mvadd-total{margin:12px 0;text-align:right}
+.mvadd-fiado{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0;border-bottom:1px solid var(--border)}
+.mvadd-fiado b{justify-self:end}
+.mvadd-fiado>small{grid-column:1/-1}
+.modal .mvadd-q{max-width:none;box-sizing:border-box}
+@media(max-width:900px){#view[data-page=fiados] td .act{display:grid;grid-template-columns:1fr 1fr}}

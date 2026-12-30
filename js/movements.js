@@ -47,7 +47,7 @@ function openMoveEdit(m) {
     ? fld('Nombre de la venta', `<input id="ec" maxlength="160" value="${esc(m.title || '')}" placeholder="Opcional">`, 'ec')
     : fld('Concepto', `<input id="ec" maxlength="160" value="${esc(m.concept)}" required>`, 'ec');
   const amount = multi
-    ? fld('Total de la venta', `<input value="${esc(ars(m.amount))}" disabled>`) + `<p class="muted mv-hint">Esta venta tiene ${m.items.length} productos: acá podés cambiar el nombre, el medio de pago y la fecha. Para cambiar montos o cantidades, anulala y cargala de nuevo.</p>`
+    ? fld('Total de la venta', `<input value="${esc(ars(m.amount))}" disabled>`) + `<p class="muted mv-hint">Esta venta tiene ${m.items.length} productos: acá podés cambiar el nombre, el medio de pago y la fecha. Si faltó alguno, sumalo con «Agregar productos».</p>`
     : fld('Monto (ARS)', `<input id="ea" type="number" min="0.01" step="any" inputmode="decimal" value="${m.amount}" required>`, 'ea');
   const qty = hasItem
     ? fld(`Cantidad${m.product_name ? ' · ' + esc(m.product_name) : ''}`, `<input id="eq" type="number" min="1" step="1" inputmode="numeric" value="${m.qty}" required>`, 'eq') + '<p class="muted mv-hint">Al cambiar la cantidad se ajusta el stock.</p>'
@@ -67,12 +67,56 @@ function openMoveEdit(m) {
       close(); mvNotice('Cambios guardados' + mvClosedNote(r)); await refresh();
     }
   });
+  if (!pay && m.kind !== 'salida') {
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'btn btn-block'; add.innerHTML = icon('plus', 16) + 'Agregar productos que faltaron';
+    add.onclick = () => { form.querySelector('[data-close]').click(); setTimeout(() => openAddItems(m), 220); };
+    form.querySelector('[data-submit]').before(add);
+  }
   const rb = form.querySelector(`input[name=sm][value="${m.method}"]`); if (rb) rb.checked = true;      // methodSeg() trae «Efectivo» marcado
   if (hasItem) {                                                                                         // si cambia la cantidad, el monto la acompaña (salvo que lo hayan tocado a mano)
     const ea = form.querySelector('#ea'), eq = form.querySelector('#eq'), unit = m.amount / m.qty; let manual = false;
     ea.addEventListener('input', () => { manual = true; });
     eq.addEventListener('input', () => { const q = Number(eq.value); if (!manual && q >= 1) ea.value = Math.round(unit * q * 100) / 100; });
   }
+}
+
+/* ---------- Agregar productos que faltaron ---------- */
+async function openAddItems(m) {
+  let ps; try { ps = await api('/products'); } catch (e) { return toast(e.message); }
+  const list = ps.filter(p => p.active !== false && p.active !== 0).flatMap(p => p.variants && p.variants.length
+    ? p.variants.map(v => ({ pid: p.id, vid: v.id, name: `${p.name} · ${v.name}`, price: v.price || p.price, stock: v.stock }))
+    : [{ pid: p.id, vid: null, name: p.name, price: p.price, stock: p.stock }]).filter(x => x.stock > 0);
+  const { form } = openModal({
+    title: 'Agregar productos', submit: 'Agregar',
+    html: `<p class="muted mv-hint">${m.kind === 'fiado' ? 'Se suma a la deuda del cliente.' : `Se suma como cobrado con ${esc(m.method)}.`} Queda con la misma fecha.</p>
+      <input class="search-in mvadd-q" type="search" placeholder="Buscar producto" aria-label="Buscar producto">
+      <div class="mvadd-list">${list.map((x, i) => `<label class="mvadd-row"><span><strong>${esc(x.name)}</strong><small>${ars(x.price)} · quedan ${x.stock}</small></span><input type="number" min="0" max="${x.stock}" step="1" inputmode="numeric" placeholder="0" data-i="${i}" aria-label="Cantidad de ${esc(x.name)}"></label>`).join('') || '<div class="empty">No hay productos con stock.</div>'}</div>
+      <p class="mvadd-total">Suma: <strong>${ars(0)}</strong></p>`,
+    onSubmit: async (f, close) => {
+      const items = [...f.querySelectorAll('[data-i]')].filter(i => Number(i.value) > 0).map(i => ({ product_id: list[i.dataset.i].pid, variant_id: list[i.dataset.i].vid, qty: Number(i.value) }));
+      if (!items.length) throw new Error('Poné la cantidad de al menos un producto.');
+      const r = await api(`/sales/${m.id}/items`, { method: 'POST', body: { items } });
+      close(); mvNotice(`Productos agregados: ${ars(r.added)}` + mvClosedNote(r)); await refresh();
+    }
+  });
+  form.querySelector('.mvadd-list').addEventListener('input', () => {
+    form.querySelector('.mvadd-total strong').textContent = ars([...form.querySelectorAll('[data-i]')].reduce((s, i) => s + (Number(i.value) || 0) * list[i.dataset.i].price, 0));
+  });
+  const q = form.querySelector('.mvadd-q');
+  q.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+  q.oninput = () => form.querySelectorAll('.mvadd-row').forEach(r => { r.hidden = !r.textContent.toLowerCase().includes(q.value.trim().toLowerCase()); });
+}
+
+/* ---------- Fiados de un cliente, para corregirlos desde el cuaderno ---------- */
+async function openClientFiados(cl) {
+  let rows; try { rows = (await api(`/clients/${cl.id}/moves`)).filter(x => x.kind === 'fiado' && !x.voided_at); } catch (e) { return toast(e.message); }
+  const { form } = openModal({
+    title: `Fiados · ${cl.name}`, hideSubmit: true,
+    html: rows.map((x, i) => `<div class="mvadd-fiado"><div><strong>${esc(x.items ? x.items.map(t => `${t.qty || 1} × ${t.name}`).join(', ') : x.concept)}</strong><small>${when(x.created_at)}</small></div><b>${ars(x.amount)}</b>
+      ${x.locked ? `<small>${esc(mvLockMsg(x))}</small>` : `<button type="button" class="btn btn-sm" data-e="${i}">${icon('edit', 15)}Editar</button><button type="button" class="btn btn-sm" data-p="${i}">${icon('plus', 15)}Productos</button>`}</div>`).join('') || '<div class="empty">Este cliente no tiene fiados para editar.</div>'
+  });
+  const run = (sel, key, fn) => form.querySelectorAll(sel).forEach(b => { b.onclick = () => { form.querySelector('[data-close]').click(); setTimeout(() => fn(rows[b.dataset[key]]), 220); }; });
+  run('[data-e]', 'e', openMoveEdit); run('[data-p]', 'p', openAddItems);
 }
 
 /* ---------- Anular ---------- */

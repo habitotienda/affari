@@ -19,9 +19,7 @@ services:
         generateValue: true
       - key: JWT_SECRET
         generateValue: true
-      - key: GEMINI_API_KEYS
-        sync: false
-      - key: GROQ_API_KEYS        # opcional: claves gratis de Groq (gsk_...), separadas por coma; se usan después de las de Gemini
+      - key: POLLINATIONS         # clave secreta (sk_...) de enter.pollinations.ai; varias separadas por coma
         sync: false
       - key: CF_ACCOUNT_ID        # Cloudflare Workers AI: fotos de producto con IA (ID de cuenta)
         sync: false
@@ -36,6 +34,10 @@ services:
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: ADMIN_VIP_EMAILS
+        sync: false
+      - key: BREVO                # clave API de Brevo (xkeysib-...): correo de «¿Olvidaste tu contraseña?»
+        sync: false
+      - key: BREVO_SENDER         # opcional: email remitente verificado en Brevo
         sync: false
       - key: MP_ACCESS_TOKEN
         sync: false

@@ -18,7 +18,7 @@ function mountStore(el, init) {
   const VKEY = init.slug ? 'affari:view:' + init.slug : null, VIEWS_OK = ['1', '2', 'list'];
   let vsaved = ''; try { vsaved = (VKEY && localStorage.getItem(VKEY)) || ''; } catch {}
   if (!VIEWS_OK.includes(vsaved)) vsaved = '';
-  const viewMode = () => vsaved || String(theme().cols === 1 ? 1 : 2);
+  const viewMode = () => vsaved || (theme().cols === 3 ? 'list' : String(theme().cols === 1 ? 1 : 2));
   const applyView = () => { const v = viewMode(); root.dataset.view = v; el.querySelectorAll('[data-vmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vmode === v))); };
 
   el.innerHTML = `<div class="sf-shell" data-root><div class="sf-bgfx" data-fx aria-hidden="true"></div>
@@ -77,7 +77,8 @@ function mountStore(el, init) {
     const t = theme(), name = t.title || store.name;
     root.style.cssText = `--bg:${t.bg};--ac:${t.accent};--tx:${t.text};--on:${sfOn(t.accent)};--font:${SF_FONTS[t.font] || SF_FONTS.modern}`
       + (t.headColor ? `;--hd:${t.headColor}` : '') + (t.priceColor ? `;--pr:${t.priceColor}` : '') + (t.cardColor ? `;--card:${t.cardColor}` : '');
-    Object.assign(root.dataset, { radius: t.radius, cols: t.cols, cardstyle: t.cardStyle, logo: t.logoShape, align: t.heroAlign });
+    Object.assign(root.dataset, { radius: t.radius, cols: t.cols, cardstyle: t.cardStyle, logo: t.logoShape, align: t.heroAlign,
+      ratio: t.imgRatio, fit: t.imgFit, density: t.density, desk: t.deskCols || 'auto', title: t.titleSize, desc: t.showDesc ? 'on' : 'off', stock: t.showStock ? 'on' : 'off' });
     sfFx($('[data-fx]'), t);
     const pz = $('[data-pause]'), anim = !!t.patAnimate && t.pattern !== 'none' && t.pattern !== 'grain';
     pz.hidden = !anim; pz.innerHTML = paused ? `${SF_ICON.play}Reanudar fondo` : `${SF_ICON.pause}Pausar fondo`; $('[data-fx]').classList.toggle('paused', paused);

@@ -51,7 +51,7 @@
   }
 
   /* Imagen + botones Compartir / WhatsApp / Guardar (mismo mecanismo que el comprobante de venta) */
-  function drawQuote(body, q) {
+  function drawQuote(body, q, onSent = () => {}) {
     body.innerHTML = `<div class="sv-rc"><img data-img alt="Presupuesto N.º ${q.number}"></div>
       <p class="muted sv-hint">Compartilo como imagen por WhatsApp o guardalo en tu teléfono.</p>
       <div class="sv-acts"><button type="button" class="btn btn-primary" data-share>Compartir</button><button type="button" class="btn btn-wa" data-wa>WhatsApp</button><button type="button" class="btn" data-dl>${icon('download', 16)}Guardar</button></div>`;
@@ -60,7 +60,7 @@
     let file = null; cv.toBlob(b => { if (b) file = new File([b], fname, { type: 'image/png' }); }, 'image/png');       // se genera de antemano: navigator.share exige llamarse justo al tocar
     const canShareFile = () => !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
     const save = () => { if (!file) return; const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-    const share = async () => { try { await navigator.share({ files: [file], title: `Presupuesto ${q.number}`, text: caption }); } catch {} };
+    const share = async () => { try { await navigator.share({ files: [file], title: `Presupuesto ${q.number}`, text: caption }); onSent(); } catch {} };
     body.querySelector('[data-dl]').onclick = save;
     body.querySelector('[data-share]').onclick = () => canShareFile() ? share() : save();
     body.querySelector('[data-wa]').onclick = async () => {
@@ -68,8 +68,11 @@
       let copied = false; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]); copied = true; } catch {}
       if (!copied) save();
       window.open(`https://wa.me/${q.client_phone ? waNum(q.client_phone) : ''}?text=${encodeURIComponent(caption)}`, '_blank', 'noopener');
+      onSent();
       toast(copied ? 'Imagen copiada: pegala en el chat de WhatsApp (Ctrl+V)' : 'Imagen guardada: adjuntala en el chat de WhatsApp'); };
   }
+
+  const setSent = (q, sent) => api(`/quotes/${q.id}/sent`, { method: 'POST', body: { sent } }).then(r => { q.sent_at = r.sent_at; }).catch(e => toast(e.message));
 
   /* ---------- armar un presupuesto ---------- */
   async function openQuoteFlow() {
@@ -173,7 +176,7 @@
           if (b.hasAttribute('data-cl')) pickClient(); };
         body.oninput = e => { const t = e.target; if (t.matches('[data-dv]')) { S.dval = Math.max(0, Number(t.value) || 0); sum(); foot(); } if (t.matches('[data-nt]')) S.note = t.value; };
       }
-      if (S.step === 4) { body.onclick = null; body.oninput = null; drawQuote(body, S.quote); }
+      if (S.step === 4) { body.onclick = null; body.oninput = null; drawQuote(body, S.quote, () => setSent(S.quote, true)); }
       foot();
     }
     function sum() { const e = body.querySelector('[data-sum]'); if (e) e.innerHTML = `<div><span>Subtotal</span><span>${ars(sub())}</span></div><div><span>Descuento</span><span>− ${ars(disc())}</span></div><div class="t"><span>Total</span><span>${ars(total())}</span></div>`; }
@@ -223,14 +226,19 @@
     let q; try { q = await api('/quotes/' + id); } catch (e) { return toast(e.message); }
     const ov = document.createElement('div'); ov.className = 'sv';
     ov.innerHTML = `<div class="sv-box" role="dialog" aria-modal="true" aria-label="Presupuesto N.º ${q.number}"><header class="sv-head"><span style="width:36px"></span><h2>Presupuesto N.º ${q.number}</h2><button type="button" class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></header>
-      <div class="sv-body" data-body></div><div class="sv-foot"><div class="sv-lab" style="margin-top:0">Estado</div><div class="sv-chips" data-st></div><button type="button" class="btn btn-block btn-danger" data-del style="margin-top:10px">Eliminar presupuesto</button></div></div>`;
+      <div class="sv-body" data-body></div><div class="sv-foot"><div class="sv-lab" style="margin-top:0">Estado</div><div class="sv-chips" data-st></div><button type="button" class="btn btn-block" data-mark style="margin-top:10px"></button><button type="button" class="btn btn-block btn-danger" data-del style="margin-top:10px">Eliminar presupuesto</button></div></div>`;
     document.body.appendChild(ov);
     const onKey = e => { if (e.key === 'Escape') close(); }; document.addEventListener('keydown', onKey);
     const bh = Back.open({ onBack: () => { close(); } });
     let changed = false;
     const close = () => { document.removeEventListener('keydown', onKey); Back.release(bh); ov.remove(); if (changed) refresh(); };
     ov.querySelector('[data-x]').onclick = close;
-    drawQuote(ov.querySelector('[data-body]'), q);
+    const btn = ov.querySelector('[data-mark]');
+    const label = () => { btn.textContent = q.sent_at ? 'Marcar como sin enviar' : 'Marcar como enviado'; };
+    const mark = async sent => { await setSent(q, sent); changed = true; label(); };
+    btn.onclick = () => mark(!q.sent_at);
+    label();
+    drawQuote(ov.querySelector('[data-body]'), q, () => mark(true));
     const chips = () => { ov.querySelector('[data-st]').innerHTML = Object.entries(ST).map(([k, l]) => `<button type="button" class="${q.status === k ? 'on' : ''}" data-s="${k}">${l}</button>`).join(''); };
     chips();
     ov.querySelector('[data-st]').onclick = async e => { const b = e.target.closest('[data-s]'); if (!b || b.dataset.s === q.status) return;
@@ -243,12 +251,15 @@
   /* ---------- lista ---------- */
   VIEWS.presupuestos = async function (el) {
     const qs = await api('/quotes'), pend = qs.filter(q => q.status === 'pendiente' && !q.expired);
+    const unsent = qs.filter(q => !q.sent_at), shown = state.qPend ? unsent : qs;
     el.innerHTML = head('Presupuestos', qs.length ? `${qs.length} en total · ${pend.length} pendientes por ${ars(pend.reduce((s, q) => s + q.total, 0))}` : 'Armá un presupuesto y mandáselo al cliente por WhatsApp.',
       `<button class="btn btn-primary" data-new>${icon('plus')}Nuevo presupuesto</button>`) + `
-      <div class="card q-list">${qs.length ? `<ul>${qs.map(q => `<li class="q-row" data-id="${q.id}" tabindex="0" role="button" aria-label="Abrir presupuesto ${q.number}">
+      <div class="sv-chips q-filter"><button type="button" class="${state.qPend ? '' : 'on'}" data-f="0">Historial (${qs.length})</button><button type="button" class="${state.qPend ? 'on' : ''}" data-f="1">Sin enviar (${unsent.length})</button></div>
+      <div class="card q-list">${shown.length ? `<ul>${shown.map(q => `<li class="q-row" data-id="${q.id}" tabindex="0" role="button" aria-label="Abrir presupuesto ${q.number}">
         <div class="q-main"><div class="q-top"><strong>N.º ${q.number} · ${esc(q.client_name || 'Sin cliente')}</strong><b>${ars(q.total)}</b></div>
-        <div class="q-sub"><span>${dmy(q.created_at)} · ${q.n_items} ${q.n_items === 1 ? 'ítem' : 'ítems'}${q.valid_until ? ` · vence ${dmy(q.valid_until)}` : ''}</span>
-        <span class="q-st ${q.expired ? 'exp' : q.status}">${q.expired ? 'Vencido' : ST[q.status]}</span></div></div></li>`).join('')}</ul>` : '<div class="empty">Todavía no hiciste ningún presupuesto. Tocá «Nuevo presupuesto»: elegís los productos, ponés cuánto vale y se lo mandás al cliente.</div>'}</div>`;
+        <div class="q-sub"><span>${dmy(q.created_at)} · ${q.n_items} ${q.n_items === 1 ? 'ítem' : 'ítems'}${q.valid_until ? ` · vence ${dmy(q.valid_until)}` : ''} · ${q.sent_at ? 'Enviado' : '<b class="q-st pendiente">Sin enviar</b>'}</span>
+        <span class="q-st ${q.expired ? 'exp' : q.status}">${q.expired ? 'Vencido' : ST[q.status]}</span></div></div></li>`).join('')}</ul>` : `<div class="empty">${qs.length ? 'No queda ningún presupuesto sin enviar.' : 'Todavía no hiciste ningún presupuesto. Tocá «Nuevo presupuesto»: elegís los productos, ponés cuánto vale y se lo mandás al cliente.'}</div>`}</div>`;
+    el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.qPend = b.dataset.f === '1'; refresh(); });
     el.querySelector('[data-new]').onclick = openQuoteFlow;
     el.querySelectorAll('.q-row').forEach(r => { const open = () => openQuote(r.dataset.id); r.onclick = open; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }; });
   };

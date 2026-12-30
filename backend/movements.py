@@ -17,6 +17,7 @@ Qué pasa en cada caso (todo en una sola transacción: si algo falla, no se camb
 import re
 from datetime import datetime, timedelta
 from typing import Optional
+import os
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 import database as db
@@ -33,6 +34,16 @@ class MoveEditIn(BaseModel):
     kind: Optional[str] = None          # 'entrada' | 'salida' (solo movimientos sin producto)
     qty: Optional[int] = None
     date: str = ""                      # AAAA-MM-DD; vacío o igual al día actual del movimiento = no cambia
+
+
+class AddItemIn(BaseModel):
+    product_id: int
+    variant_id: Optional[int] = None
+    qty: int = 1
+
+
+class AddItemsIn(BaseModel):
+    items: list = []
 
 
 class VoidIn(BaseModel):
@@ -209,6 +220,52 @@ def make_router(current_user):
                 sets.append("created_at=?"); args.append(when)
             c.execute(f"UPDATE sales SET {','.join(sets)} WHERE id=? AND store_id=?", (*args, r["id"], sid))
             return {"ok": True, "closed_days": _closed_days(c, sid, [r["created_at"][:10]] + ([when[:10]] if when else []))}
+
+    @R.post("/sales/{mid}/items")
+    def add_items(mid: int, d: AddItemsIn, u=Depends(current_user)):
+        """Suma productos que faltaron a una venta o fiado ya cargado: mismo cliente, medio y fecha."""
+        sid = u["store_id"]
+        try:
+            items = [x if isinstance(x, AddItemIn) else AddItemIn(**x) for x in d.items]
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Revisá los productos y las cantidades.")
+        if not items or len(items) > 60:
+            raise HTTPException(400, "Elegí al menos un producto.")
+        with db.conn() as c:
+            rows = _rows(c, sid, mid)
+            _check_manageable(rows)
+            r = rows[0]
+            if any(x["voided_at"] for x in rows):
+                raise HTTPException(400, "Este movimiento está anulado: restauralo antes de agregar productos.")
+            if r["is_payment"] or r["kind"] not in ("entrada", "fiado"):
+                raise HTTPException(400, "Solo se pueden agregar productos a una venta o a un fiado.")
+            fiado = r["kind"] == "fiado"
+            cl = c.execute("SELECT name FROM clients WHERE id=?", (r["client_id"],)).fetchone() if r["client_id"] else None
+            if fiado and not cl:
+                raise HTTPException(400, "El cliente de este fiado ya no existe.")
+            ticket = r["ticket"] or os.urandom(6).hex()
+            name = r["ticket_concept"] or ""
+            if not r["ticket"]:
+                c.execute("UPDATE sales SET ticket=?, ticket_concept=? WHERE id=?", (ticket, name, r["id"]))
+            added = 0
+            for it in items:
+                p, cost = ops.take_product(c, sid, it.product_id, it.qty, it.variant_id)
+                amount = r2(p["price"] * it.qty)
+                if amount <= 0:
+                    raise HTTPException(400, f"{p['name']} no tiene precio de venta.")
+                text = f"{it.qty} × {p['label']}"
+                if name:
+                    text = f"{name} · {text}"
+                if fiado:
+                    text = f"Fiado: {cl['name']} ({text})"
+                c.execute("INSERT INTO sales(store_id,client_id,kind,concept,amount,cost,method,product_id,product_name,qty,variant_name,ticket,ticket_concept,created_at) "
+                          "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (sid, r["client_id"], r["kind"], text, amount, cost, r["method"], p["id"], p["name"], it.qty, p.get("variant_name"), ticket, name, r["created_at"]))
+                added = r2(added + amount)
+            if fiado:
+                _bump_balance(c, r["client_id"], added)
+            c.execute(f"UPDATE sales SET edited_at={NOW} WHERE store_id=? AND ticket=?", (sid, ticket))
+            return {"ok": True, "added": added, "closed_days": _closed_days(c, sid, [r["created_at"][:10]])}
 
     @R.post("/sales/{mid}/void")
     def void_move(mid: int, d: VoidIn, u=Depends(current_user)):

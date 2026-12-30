@@ -1,7 +1,7 @@
 import base64, hashlib, io, json, logging, os, re, threading, time
 from datetime import datetime, timedelta
 from typing import Optional
-from fastapi import FastAPI, HTTPException, Depends, Header, Request, Query
+from fastapi import FastAPI, HTTPException, Depends, Header, Request, Query, BackgroundTasks
 from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from dotenv import load_dotenv
 import database as db
 import auth_handler as auth
-import reports, exporters, operations as ops, movements, balance, quotes, ai_agent, cf_images, hours as hrs, google_auth, billing, treinta_import, image_store
+import reports, exporters, operations as ops, movements, balance, quotes, ai_agent, cf_images, hours as hrs, google_auth, billing, treinta_import, image_store, password_reset, receipts
 
 load_dotenv()
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -32,7 +32,8 @@ with db.conn() as _c:
 DEFAULT_TPL = ("Hola {cliente}! Te escribimos de {negocio}. Tenés un saldo pendiente de {saldo}. "
                "¿Cuándo podés acercarte o transferirnos? ¡Gracias!")
 METHODS = ops.PAY_METHODS            # Efectivo, Transferencia, Tarjeta
-DEFAULT_THEME = {"bg": "#F8FAFC", "accent": "#10B981", "text": "#0F172A", "title": "", "description": "", "banner": "",
+DEFAULT_THEME = {"imgRatio": "portrait", "imgFit": "cover", "density": "normal", "deskCols": 0, "titleSize": "m", "showDesc": True, "showStock": False,
+                 "bg": "#F8FAFC", "accent": "#10B981", "text": "#0F172A", "title": "", "description": "", "banner": "",
                  "font": "modern", "radius": "round", "cols": 2, "open": True, "delivery": False, "optPickup": True, "optDelivery": False,
                  # Editor visual (parte 3)
                  "pattern": "none", "patColor": "", "patOpacity": 24, "patAnimate": True,
@@ -73,8 +74,11 @@ def clean_theme(t, old=None):
         o[k] = str(t.get(k) or "").strip()[:n]
     if t.get("font") in ("modern", "classic", "tech"): o["font"] = t["font"]
     if t.get("radius") in ("sharp", "round", "industrial"): o["radius"] = t["radius"]
-    if t.get("cols") in (1, 2): o["cols"] = t["cols"]
-    for k in ("open", "delivery", "patAnimate"):
+    if t.get("cols") in (1, 2, 3): o["cols"] = t["cols"]          # 3 = lista horizontal
+    for k, allowed in (("imgRatio", ("square", "portrait", "landscape")), ("imgFit", ("cover", "contain")),
+                       ("density", ("compact", "normal", "roomy")), ("titleSize", ("s", "m", "l")), ("deskCols", (0, 3, 4, 5))):
+        o[k] = t[k] if t.get(k) in allowed else o.get(k, allowed[0])
+    for k in ("open", "delivery", "patAnimate", "showDesc", "showStock"):
         o[k] = bool(t.get(k, o[k]))
     # Formas de entrega que ofrece el comercio. Siempre queda al menos una (si apaga las dos, se mantiene el retiro).
     o["optPickup"] = bool(t.get("optPickup", True))
@@ -271,6 +275,33 @@ def login(d: LoginIn):
         user = public_user(load_user(c, u["id"], logo=True))
     return {"token": auth.create_token(u["id"]), "user": user}
 
+class ForgotIn(BaseModel):
+    email: str
+
+class ResetIn(BaseModel):
+    token: str; password: str
+
+@app.post("/api/auth/forgot")
+def forgot_password(d: ForgotIn, request: Request, tasks: BackgroundTasks):
+    email = d.email.strip().lower()
+    if "@" not in email or len(email) > 254:
+        raise HTTPException(400, "Ingresá un email válido.")
+    if not password_reset.api_key():
+        raise HTTPException(503, "La recuperación por email todavía no está configurada.")
+    ip = request.client.host if request.client else "?"
+    if not password_reset.allow("ip:" + ip, 10) or not password_reset.allow("mail:" + email, 3):
+        raise HTTPException(429, "Pediste demasiados enlaces. Probá de nuevo en una hora.")
+    tasks.add_task(password_reset.send_link, email)
+    return {"ok": True}
+
+@app.post("/api/auth/reset")
+def reset_password(d: ResetIn):
+    if len(d.password) < 8 or len(d.password.encode()) > 72:
+        raise HTTPException(400, "La contraseña debe tener entre 8 y 72 caracteres.")
+    if not password_reset.change_password(d.token, d.password):
+        raise HTTPException(400, "El enlace venció o ya se usó. Pedí uno nuevo.")
+    return {"ok": True}
+
 @app.get("/api/me")
 def me(u=Depends(current_user)):
     with db.conn() as c:
@@ -417,6 +448,8 @@ def add_cart_sale(d: CartSaleIn, u=Depends(current_user)):
                 raise HTTPException(400, "El teléfono / WhatsApp del cliente es obligatorio para anotar una deuda.")
             cid = c.execute("INSERT INTO clients(store_id,name,phone) VALUES (?,?,?)", (sid, name, phone)).lastrowid
             cl = c.execute("SELECT * FROM clients WHERE id=?", (cid,)).fetchone()
+        if cl and not d.paid and 8 <= len(phone) <= 15 and phone != cl["phone"]:
+            c.execute("UPDATE clients SET phone=? WHERE id=?", (phone, cl["id"]))
         lines = []
         for it in d.items:
             p, cost = take_product(c, sid, it.product_id, it.qty, it.variant_id)
@@ -442,6 +475,10 @@ def add_cart_sale(d: CartSaleIn, u=Depends(current_user)):
             cols, vals = "store_id,client_id,kind,concept,amount,cost,method,product_id,product_name,qty,variant_name", [sid, cl["id"] if cl else None, kind, text, amount, l["cost"], method, l["pid"], l["pname"], l["qty"], l["vname"]]
             if ticket:
                 cols += ",ticket,ticket_concept"; vals += [ticket, concept]
+            if share:
+                cols += ",discount"; vals.append(share)
+            if n == 0:
+                cols += ",receipt_note,receipt_concept"; vals += [d.note.strip()[:300], concept]
             if when:
                 cols += ",created_at"; vals.append(when)
             rid = c.execute(f"INSERT INTO sales({cols}) VALUES ({','.join('?' * len(vals))})", vals).lastrowid
@@ -919,9 +956,10 @@ app.include_router(google_auth.make_router(load_user, public_user))   # inicio d
 app.include_router(ops.make_router(current_user))     # parte 5: variantes, proveedores, deudas, caja, comprobantes
 app.include_router(balance.make_router(current_user))   # Balance mensual (ingresos, egresos, ganancia, medios de pago)
 app.include_router(quotes.make_router(current_user))    # Presupuestos
+app.include_router(receipts.make_router(current_user))  # Historial de comprobantes y marca de enviado
 app.include_router(movements.make_router(current_user))  # corregir entradas y salidas: editar, anular y restaurar
 app.include_router(billing.make_router(current_user, forget_user, db))   # planes, checkout y webhook de Mercado Pago
-app.include_router(ai_agent.make_router(current_user))  # asistente IA (Gemini / Groq)
+app.include_router(ai_agent.make_router(current_user))  # asistente IA (Pollinations)
 app.include_router(cf_images.make_router(current_user))  # fotos de producto con IA (Cloudflare Workers AI)
 app.include_router(treinta_import.make_router(current_user))  # importar catálogo desde Treinta
 

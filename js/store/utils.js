@@ -4,6 +4,7 @@ const sfArs = n => new Intl.NumberFormat('es-AR', { style: 'currency', currency:
 const SF_DEF = { bg: '#F8FAFC', accent: '#10B981', text: '#0F172A', title: '', description: '', banner: '', font: 'modern', radius: 'round', cols: 2, open: true, delivery: false, optPickup: true, optDelivery: null,
   pattern: 'none', patColor: '', patOpacity: 24, patAnimate: true, patSpeed: 2, headColor: '', priceColor: '', cardColor: '',
   cardStyle: 'solid', logoShape: 'rounded', heroAlign: 'left', addLabel: 'Agregar', footer: '',
+  imgRatio: 'portrait', imgFit: 'cover', density: 'normal', deskCols: 0, titleSize: 'm', showDesc: true, showStock: false,
   /* Imágenes propias (p. ej. hechas en Canva). Vacío = sin imagen. */
   bgImg: '', bgImgMode: 'cover', bgImgDim: 35, coverImg: '', coverDim: 30, promos: [] };
 /* Formas de entrega que ofrece el comercio. optDelivery sin definir (catálogos anteriores) hereda el interruptor viejo «delivery».

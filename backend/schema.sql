@@ -124,8 +124,8 @@ CREATE TABLE IF NOT EXISTS invoice_items (
   description TEXT NOT NULL, qty INTEGER NOT NULL, unit_price REAL NOT NULL, iva_rate REAL NOT NULL DEFAULT 0
 );
 
--- ===== Asistente IA (Gemini) =====
--- Claves de Gemini propias de cada negocio: se usan solo cuando se agotan las del servidor (GEMINI_API_KEYS en .env).
+-- ===== Asistente IA (Pollinations) =====
+-- Claves de Pollinations propias de cada negocio: se usan solo cuando se agotan las del servidor (variable POLLINATIONS).
 CREATE TABLE IF NOT EXISTS ai_keys (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,

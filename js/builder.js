@@ -9,6 +9,15 @@ const BD = (() => {
     ['Burbujas menta', '#ECFDF5', '#10B981', '#064E3B', 'bubbles', ''], ['Aurora noche', '#0B1220', '#38BDF8', '#F8FAFC', 'aurora', ''],
     ['Rosa pastel', '#FFF1F2', '#E11D48', '#4C0519', 'scales', ''], ['Papel', '#FAF7F0', '#B45309', '#292524', 'grain', '#78350F'],
   ];
+  /* Plantillas completas: colores + forma + grilla de un toque (no tocan textos, logo ni imágenes) */
+  const TPL = [
+    ['Boutique', '#faf7f2', '#8a5a44', '#2b211c', { font: 'classic', radius: 'round', cardStyle: 'soft', imgRatio: 'portrait', imgFit: 'cover', cols: 2, density: 'roomy', heroAlign: 'center', titleSize: 'l', pattern: 'none' }],
+    ['Minimal', '#ffffff', '#111111', '#111111', { font: 'modern', radius: 'sharp', cardStyle: 'solid', imgRatio: 'square', imgFit: 'cover', cols: 2, density: 'normal', heroAlign: 'left', titleSize: 'm', pattern: 'none' }],
+    ['Comida', '#fff8f0', '#d9480f', '#2d1606', { font: 'modern', radius: 'round', cardStyle: 'solid', imgRatio: 'landscape', imgFit: 'cover', cols: 3, density: 'compact', heroAlign: 'left', titleSize: 'm', pattern: 'none' }],
+    ['Tecno', '#0b1220', '#38bdf8', '#f1f5f9', { font: 'tech', radius: 'round', cardStyle: 'glass', imgRatio: 'square', imgFit: 'contain', cols: 2, density: 'normal', heroAlign: 'left', titleSize: 'm', pattern: 'aurora' }],
+    ['Pastel', '#fff1f5', '#db2777', '#4a0d28', { font: 'modern', radius: 'round', cardStyle: 'solid', imgRatio: 'square', imgFit: 'cover', cols: 2, density: 'normal', heroAlign: 'center', titleSize: 'l', pattern: 'bubbles' }],
+    ['Industrial', '#f4f4f5', '#facc15', '#18181b', { font: 'tech', radius: 'industrial', cardStyle: 'solid', imgRatio: 'square', imgFit: 'cover', cols: 2, density: 'normal', heroAlign: 'left', titleSize: 'm', pattern: 'diagonal' }],
+  ];
   const seg = (name, opts, val, cls = '') => `<div class="seg ${cls}">${opts.map(([o, l]) => `<label><input type="radio" name="${name}" value="${o}" ${String(o) === String(val) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
   const card = (title, body) => `<div class="card"><div class="section-title">${title}</div><div class="cfg-body">${body}</div></div>`;
   /* Color opcional: sin tocar = automático (se guarda ''). */
@@ -106,12 +115,22 @@ const BD = (() => {
       <div class="field"><label>Cabecera</label>${seg('heroAlign', [['left', 'A la izquierda'], ['center', 'Centrada']], t.heroAlign)}</div>`);
     const textos = `<div class="field"><label for="bdAdd">Texto del botón de compra</label><div class="input"><input id="bdAdd" name="addLabel" maxlength="16" value="${esc(t.addLabel)}" placeholder="Agregar"></div></div>
       <div class="field"><label for="bdFoot">Pie de página</label><div class="input"><input id="bdFoot" name="footer" maxlength="160" value="${esc(t.footer)}" placeholder="Lun a Sáb 9 a 18 hs · Av. Siempreviva 742"></div></div>`;
-    return { fondo, colores, forma, textos };
+    const plantillas = card('Plantillas completas', `<p class="hint" style="margin:0 0 10px">Un toque cambia colores, tipografía y distribución. Tus textos, logo y fotos no se tocan.</p>
+      <div class="tpls">${TPL.map(([n, a, b, c, o], i) => `<button type="button" class="tpl" data-tpl="${i}" style="background:${a};color:${c}"><span class="tpl-mini ${o.cols === 3 ? 'list' : ''}" style="--a:${b};--r:${o.radius === 'round' ? '6px' : '1px'}"><i></i><i></i></span><b>${n}</b></button>`).join('')}</div>`);
+    const dist = card('Distribución y fotos', `<div class="field"><label>En el celular</label>${seg('cols', [[2, '2 columnas'], [1, '1 columna'], [3, 'Lista']], t.cols, 'seg3')}</div>
+      <div class="field"><label>En la computadora</label>${seg('deskCols', [[0, 'Auto'], [3, '3'], [4, '4'], [5, '5']], t.deskCols, 'seg4')}</div>
+      <div class="field"><label>Forma de las fotos</label>${seg('imgRatio', [['square', 'Cuadrada'], ['portrait', 'Vertical'], ['landscape', 'Apaisada']], t.imgRatio, 'seg3')}</div>
+      <div class="field"><label>Ajuste de las fotos</label>${seg('imgFit', [['cover', 'Llenar el marco'], ['contain', 'Foto entera']], t.imgFit)}</div>
+      <div class="field"><label>Espacio entre productos</label>${seg('density', [['compact', 'Junto'], ['normal', 'Normal'], ['roomy', 'Amplio']], t.density, 'seg3')}</div>
+      <div class="field"><label>Tamaño del nombre del negocio</label>${seg('titleSize', [['s', 'Chico'], ['m', 'Normal'], ['l', 'Grande']], t.titleSize, 'seg3')}</div>
+      <label class="check"><input type="checkbox" name="showDesc" ${t.showDesc ? 'checked' : ''}>Mostrar descripción en las tarjetas</label>
+      <label class="check" style="margin-bottom:0"><input type="checkbox" name="showStock" ${t.showStock ? 'checked' : ''}>Mostrar cantidad en stock</label>`);
+    return { plantillas, dist, fondo, colores, forma, textos };
   }
 
   /* Lee TODOS los campos con name="" del formulario hacia el tema */
   function collect(form, theme) {
-    const NUM = ['cols', 'patOpacity', 'patSpeed', 'bgImgDim', 'coverDim'];
+    const NUM = ['cols', 'deskCols', 'patOpacity', 'patSpeed', 'bgImgDim', 'coverDim'];
     form.querySelectorAll('[name]').forEach(f => {
       const k = f.name; if (f.type === 'radio') { if (f.checked) theme[k] = NUM.includes(k) ? Number(f.value) : f.value; return; }
       if (f.type === 'checkbox') theme[k] = f.checked;
@@ -134,6 +153,14 @@ const BD = (() => {
     form.addEventListener('input', e => { if (e.target.hasAttribute && e.target.hasAttribute('data-opt')) { e.target.dataset.set = '1'; form.querySelector(`[data-auto=${e.target.name}]`).hidden = false; } }, true);
     form.addEventListener('click', e => {
       const sw = e.target.closest('[data-solid]'), pr = e.target.closest('[data-preset]'), au = e.target.closest('[data-auto]');
+      const tp = e.target.closest('[data-tpl]');
+      if (tp) {
+        const [, bg, ac, tx, o] = TPL[+tp.dataset.tpl];
+        set('bg', bg); set('accent', ac); set('text', tx);
+        for (const [k, v] of Object.entries(o)) radio(k, v);
+        form.querySelectorAll('[data-opt]').forEach(x => { delete x.dataset.set; }); form.querySelectorAll('[data-auto]').forEach(x => { x.hidden = true; });
+        return sync();
+      }
       if (sw) { set('bg', sw.dataset.solid.toLowerCase()); radio('pattern', 'none'); sync(); }
       else if (pr) {
         const [, bg, ac, tx, pat, pc] = PRESETS[+pr.dataset.preset];

@@ -18,7 +18,7 @@ tr.row-var td{border-top:1px dashed var(--border);padding-top:8px;padding-bottom
 tr.row-var td:first-child{padding-left:38px;color:var(--muted)}
 .pill-stock.low::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--danger);margin-right:6px;vertical-align:1px}
 .low-tag{color:var(--danger);font-weight:800;font-size:11px;letter-spacing:.3px;margin-left:6px;text-transform:uppercase}
-.var-chip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--border);color:var(--muted);font-size:11px;font-weight:700}
+.var-chip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:4px;background:var(--bg);border:1px solid var(--border);color:var(--muted);font-size:11px;font-weight:700}
 
 /* Editor de variantes */
 .var-head,.var-row{display:grid;grid-template-columns:2fr 1.2fr 1fr 1fr .8fr .8fr auto;gap:8px;align-items:center}
@@ -98,7 +98,7 @@ tr.void td{color:var(--muted);text-decoration:line-through}tr.void td:last-child
 .as-head .prod-th{width:52px;height:52px;flex:none;object-fit:cover}
 .as-head>div{min-width:0}.as-head strong{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
 .as-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.as-stats>div{display:grid;gap:2px;padding:10px 8px;text-align:center;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.as-stats>div{display:grid;gap:2px;padding:10px 8px;text-align:center;border:1px solid var(--border);border-radius:4px;background:var(--bg)}
 .as-stats small{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .as-stats strong{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .as-stats .low{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 8%,var(--bg))}.as-stats .low strong{color:var(--danger)}
@@ -111,7 +111,7 @@ tr.void td{color:var(--muted);text-decoration:line-through}tr.void td:last-child
 /* Ventanas en el celular: hoja que sube desde abajo. (La regla original quedaba pisada por la de escritorio, que está más abajo en styles.css.) */
 @media(max-width:900px){
   .modal-overlay{place-items:end center;padding:0}
-  .modal,.modal.wide,.modal.wide:has(.inv-items),.modal.wide:has(.var-row){max-width:100%;width:100%;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;
+  .modal,.modal.wide,.modal.wide:has(.inv-items),.modal.wide:has(.var-row){max-width:100%;width:100%;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:8px 8px 0 0;
     padding:22px 16px calc(20px + env(safe-area-inset-bottom));animation:sheet .26s cubic-bezier(.2,.8,.2,1) both;position:relative}
   .modal::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:var(--border)}
   .modal-head{margin-top:6px}

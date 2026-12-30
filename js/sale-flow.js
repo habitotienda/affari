@@ -2,12 +2,12 @@
    Reemplaza al modal simple de venta (los gastos siguen usando el de views.js). Usa api(), esc(), ars(), icon(), toast(), refresh(), state, waNum(). */
 (() => {
   const legacy = openSaleModal;
-  openSaleModal = (kind = 'entrada') => kind === 'entrada' ? openSaleFlow() : legacy(kind);
+  openSaleModal = (kind = 'entrada', pre) => kind === 'entrada' ? openSaleFlow(pre) : legacy(kind);
 
   const PAY = ['Efectivo', 'Transferencia', 'Tarjeta'];
   const n2 = n => Math.round((Number(n) || 0) * 100) / 100;
 
-  async function openSaleFlow() {
+  async function openSaleFlow(pre) {
     let products, clients;
     try { [products, clients] = await Promise.all([api('/products'), api('/clients')]); } catch (e) { return toast(e.message); }
     const rows = [];
@@ -16,7 +16,7 @@
       else rows.push({ key: `${p.id}:0`, pid: p.id, vid: null, name: p.name, price: p.price, cost: p.cost || 0, stock: p.stock, img: p.images && p.images[0] });
     });
     const todayStr = () => { const d = new Date(), z = k => String(k).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
-    const S = { step: 1, date: todayStr(), q: '', cart: new Map(), paid: true, method: 'Efectivo', dtype: '%', dval: 0, client: null, concept: '', note: '', receipt: null, busy: false };
+    const S = { step: 1, date: todayStr(), q: '', cart: new Map(), paid: true, method: 'Efectivo', dtype: '%', dval: 0, client: null, concept: '', note: '', receipt: null, busy: false, ...pre };
     const thumb = x => `<div class="sv-th">${x.img ? `<img src="${esc(sfThumb(x.img, 160))}" alt="" loading="lazy">` : esc((x.name[0] || '?').toUpperCase())}</div>`;
     const sub = () => [...S.cart.values()].reduce((a, i) => a + i.qty * i.price, 0);
     const disc = () => n2(Math.min(sub(), S.dtype === '%' ? sub() * Math.min(S.dval, 100) / 100 : S.dval));
@@ -61,10 +61,10 @@
 
     function render() {
       const T = { 1: 'Agregar productos', 2: 'Resumen de la venta', 3: 'Datos del pago', 4: 'Comprobante' };
-      $('[data-ttl]').textContent = T[S.step];
+      $('[data-ttl]').textContent = S.fiado ? (S.step === 1 ? `Fiado · ${S.client.name}` : 'Resumen del fiado') : T[S.step];
       $('[data-back]').innerHTML = S.step > 1 && S.step < 4 ? icon('arrow-left') || '←' : '';
       $('[data-back]').style.visibility = S.step > 1 && S.step < 4 ? '' : 'hidden';
-      $('[data-prog]').innerHTML = [1, 2, 3, 4].map(i => `<i class="${i <= S.step ? 'on' : ''}"></i>`).join('');
+      $('[data-prog]').innerHTML = (S.fiado ? [1, 2] : [1, 2, 3, 4]).map(i => `<i class="${i <= S.step ? 'on' : ''}"></i>`).join('');
       if (S.step === 1) {
         body.innerHTML = `<input class="sv-in" type="search" data-q placeholder="Buscar producto…" aria-label="Buscar producto" value="${esc(S.q)}"><div data-list></div>`;
         const q = body.querySelector('[data-q]'); q.oninput = () => { S.q = q.value; drawList(); };
@@ -76,7 +76,7 @@
           <div class="sv-r"><div class="sv-stp"><button type="button" data-m="${i.key}" aria-label="Quitar uno">−</button><b>${i.qty}</b><button type="button" data-p="${i.key}" aria-label="Agregar uno">+</button></div>
           <label class="sv-price">$<input class="sv-in" type="number" min="0" step="any" inputmode="decimal" value="${i.price}" data-pr="${i.key}" aria-label="Precio unitario"></label></div>
           <small class="muted">${i.qty} × ${ars(i.price)} = <b data-line="${i.key}">${ars(i.qty * i.price)}</b></small></div>`).join('')
-          + `<button type="button" class="btn btn-block" data-more>${icon('plus')}Agregar más productos</button><p class="muted sv-hint">Al crear la venta se descuentan las unidades de tu inventario.</p>`;
+          + `<button type="button" class="btn btn-block" data-more>${icon('plus')}Agregar más productos</button><p class="muted sv-hint">${S.fiado ? `Queda en la cuenta de ${esc(S.client.name)} y se descuenta del inventario.` : 'Al crear la venta se descuentan las unidades de tu inventario.'}</p>`;
         body.onclick = e => { const b = e.target.closest('button'); if (!b) return;
           if (b.dataset.p) setQty(b.dataset.p, 1); if (b.dataset.m) setQty(b.dataset.m, -1);
           if (b.dataset.rm) { S.cart.delete(b.dataset.rm); S.cart.size ? render() : (S.step = 1, render()); }
@@ -105,16 +105,16 @@
           if (t.matches('[data-date]')) S.date = t.value && t.value <= todayStr() ? t.value : todayStr();
           if (t.matches('[data-cc]')) S.concept = t.value; if (t.matches('[data-nt]')) S.note = t.value; };
       }
-      if (S.step === 4) drawReceipt();
+      if (S.step === 4) drawReceiptView(body, S.receipt, () => api(`/receipts/${S.receipt.number}/sent`, { method: 'POST', body: { sent: true } }).catch(e => toast(e.message)));
       foot();
     }
     function sum() { const e = body.querySelector('[data-sum]'); if (e) { const g = profit(); e.innerHTML = `<div><span>Subtotal</span><span>${ars(sub())}</span></div><div><span>Descuento</span><span>− ${ars(disc())}</span></div><div class="t"><span>Total</span><span>${ars(total())}</span></div><div class="g ${g < 0 ? 'neg' : ''}"><span>Ganancia</span><span>${g < 0 ? '− ' + ars(-g) : ars(g)}</span></div>${noCost() ? '<small class="muted">Hay productos sin costo cargado: la ganancia puede ser mayor a la real.</small>' : ''}`; } }
     function foot() {
       const f = $('[data-foot]');
       if (S.step === 4) { f.innerHTML = `<button type="button" class="btn btn-primary btn-block" data-new>Nueva venta</button>`; f.querySelector('[data-new]').onclick = () => { ov.remove(); document.removeEventListener('keydown', onKey); Back.release(bh); refresh(); openSaleFlow(); }; return; }
-      const lab = { 1: 'Ver resumen', 2: 'Continuar al pago', 3: S.paid ? 'Crear venta' : 'Anotar deuda' }[S.step];
+      const lab = { 1: 'Ver resumen', 2: S.fiado ? 'Anotar fiado' : 'Continuar al pago', 3: S.paid ? 'Crear venta' : 'Anotar deuda' }[S.step];
       f.innerHTML = `<button type="button" class="sv-go" ${S.cart.size && !S.busy ? '' : 'disabled'}><span>${units()} · ${lab}</span><span>${ars(total())} ›</span></button>`;
-      f.querySelector('.sv-go').onclick = () => S.step < 3 ? (S.step++, render(), body.scrollTo(0, 0)) : create();
+      f.querySelector('.sv-go').onclick = () => S.step < (S.fiado ? 2 : 3) ? (S.step++, render(), body.scrollTo(0, 0)) : create();
     }
 
     async function create() {
@@ -124,10 +124,11 @@
         const cl = S.client, r = await api('/sales/cart', { method: 'POST', body: {
           items: [...S.cart.values()].map(i => ({ product_id: i.pid, variant_id: i.vid, qty: i.qty, price: i.price })), method: S.method, paid: S.paid, discount: disc(),
           client_id: cl && cl.id || null, client_name: cl && !cl.id ? cl.name : '', client_phone: cl ? cl.phone || '' : '', concept: S.concept.trim(), note: S.note.trim(), date: S.date !== todayStr() ? S.date : '' } });
+        if (S.fiado) { close(); toast('Fiado anotado'); return refresh(); }
         const d = new Date(), custom = S.date !== todayStr(), dd = custom ? new Date(S.date + 'T12:00:00') : d;
         S.receipt = { number: r.number, date: dd.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' }) + (custom ? '' : ' · ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })),
           business: state.user.business, seller: state.user.name, client: r.client, concept: S.concept.trim(), note: S.note.trim(), items: r.items, subtotal: r.subtotal, discount: r.discount, total: r.total, paid: S.paid, method: S.method };
-        S.step = 4; S.busy = false; render(); body.scrollTo(0, 0); toast('Venta registrada');
+        S.step = 4; S.busy = false; render(); body.scrollTo(0, 0); toast(S.paid ? 'Venta registrada' : 'Fiado anotado');
       } catch (e) { S.busy = false; foot(); toast(e.message); }
     }
 
@@ -181,35 +182,36 @@
         vf.onchange = async () => { const f = vf.files[0]; vf.value = ''; if (!f) return; try { const c = parseVcf(await f.text()); fill(c.name, c.tel); } catch { toast('No pudimos leer esa tarjeta de contacto.'); } }; }
     }
 
-    /* ---- comprobante ---- */
-    function drawReceipt() {
-      const r = S.receipt;
-      body.innerHTML = `<div class="sv-rc"><img data-img alt="Comprobante N.º ${r.number}"></div>
-        <p class="muted sv-hint">Compartilo como imagen por WhatsApp o guardalo en tu teléfono.</p>
-        <div class="sv-acts"><button type="button" class="btn btn-primary" data-share>Compartir</button><button type="button" class="btn btn-wa" data-wa>WhatsApp</button><button type="button" class="btn" data-dl>${icon('download', 16)}Guardar</button></div>`;
-      const cv = receiptCanvas(r); body.querySelector('[data-img]').src = cv.toDataURL('image/png');
-      const fname = `comprobante-${r.number}.png`, caption = `${r.business} · Comprobante N.º ${r.number} · Total ${ars(r.total)}`;
-      /* El archivo se genera de antemano: navigator.share exige que se llame justo al tocar el botón (sin esperas async antes) */
-      let file = null; cv.toBlob(b => { if (b) file = new File([b], fname, { type: 'image/png' }); }, 'image/png');
-      const canShareFile = () => !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
-      const save = () => { if (!file) return; const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-      body.querySelector('[data-dl]').onclick = save;
-      body.querySelector('[data-share]').onclick = async () => {
-        if (!canShareFile()) return save();
-        try { await navigator.share({ files: [file], title: `Comprobante ${r.number}`, text: caption }); } catch {} };
-      /* WhatsApp: en el celular abre la hoja de compartir con la IMAGEN; en la compu (wa.me no admite adjuntos) copia la imagen y abre el chat para pegarla */
-      body.querySelector('[data-wa]').onclick = async () => {
-        if (canShareFile()) { try { await navigator.share({ files: [file], title: `Comprobante ${r.number}`, text: caption }); } catch {} return; }
-        let copied = false;
-        try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]); copied = true; } catch {}
-        if (!copied) save();
-        const ph = r.client && r.client.phone ? waNum(r.client.phone) : '';
-        window.open(`https://wa.me/${ph}`, '_blank', 'noopener');
-        toast(copied ? 'Imagen copiada: pegala en el chat de WhatsApp (Ctrl+V)' : 'Imagen guardada: adjuntala en el chat de WhatsApp'); };
-    }
-
     render();
   }
+
+  /* ---- comprobante ---- */
+  function drawReceiptView(body, r, onSent) {
+    body.innerHTML = `<div class="sv-rc"><img data-img alt="Comprobante N.º ${r.number}"></div>
+      <p class="muted sv-hint">Compartilo como imagen por WhatsApp o guardalo en tu teléfono.</p>
+      <div class="sv-acts"><button type="button" class="btn btn-primary" data-share>Compartir</button><button type="button" class="btn btn-wa" data-wa>WhatsApp</button><button type="button" class="btn" data-dl>${icon('download', 16)}Guardar</button></div>`;
+    const cv = receiptCanvas(r); body.querySelector('[data-img]').src = cv.toDataURL('image/png');
+    const fname = `comprobante-${r.number}.png`, caption = `${r.business} · Comprobante N.º ${r.number} · Total ${ars(r.total)}`;
+    /* El archivo se genera de antemano: navigator.share exige que se llame justo al tocar el botón (sin esperas async antes) */
+    let file = null; cv.toBlob(b => { if (b) file = new File([b], fname, { type: 'image/png' }); }, 'image/png');
+    const canShareFile = () => !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+    const save = () => { if (!file) return; const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+    body.querySelector('[data-dl]').onclick = save;
+    body.querySelector('[data-share]').onclick = async () => {
+      if (!canShareFile()) return save();
+      try { await navigator.share({ files: [file], title: `Comprobante ${r.number}`, text: caption }); onSent(); } catch {} };
+    /* WhatsApp: en el celular abre la hoja de compartir con la IMAGEN; en la compu (wa.me no admite adjuntos) copia la imagen y abre el chat para pegarla */
+    body.querySelector('[data-wa]').onclick = async () => {
+      if (canShareFile()) { try { await navigator.share({ files: [file], title: `Comprobante ${r.number}`, text: caption }); onSent(); } catch {} return; }
+      let copied = false;
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]); copied = true; } catch {}
+      if (!copied) save();
+      const ph = r.client && r.client.phone ? waNum(r.client.phone) : '';
+      window.open(`https://wa.me/${ph}`, '_blank', 'noopener');
+      onSent();
+      toast(copied ? 'Imagen copiada: pegala en el chat de WhatsApp (Ctrl+V)' : 'Imagen guardada: adjuntala en el chat de WhatsApp'); };
+  }
+  window.drawReceiptView = drawReceiptView;
 
   /* Dibuja el comprobante en un canvas (imagen PNG lista para compartir) */
   function receiptCanvas(r) {
@@ -233,7 +235,7 @@
     x.fillStyle = MUT; x.font = `600 24px ${F}`; x.fillText('Total', P, y); y += 70; x.fillStyle = INK; x.font = `800 68px ${F}`; x.fillText(ars(r.total), P, y);
     y += 20; conceptLines.forEach(t => { y += 38; x.font = `700 28px ${F}`; x.fillStyle = INK; x.fillText(t, P, y); });
     y += 34; dash(); y += 44;
-    meta.forEach(([k, v]) => { x.font = `500 24px ${F}`; x.fillStyle = MUT; x.fillText(k, P, y); x.font = `700 24px ${F}`; x.fillStyle = INK; x.textAlign = 'right'; x.fillText(String(v).slice(0, 34), W - P, y); x.textAlign = 'left'; y += 46; });
+    meta.forEach(([k, v]) => { x.font = `500 24px ${F}`; x.fillStyle = MUT; x.fillText(k, P, y); x.font = `700 24px ${F}`; x.fillStyle = INK; x.textAlign = 'right'; x.fillText(String(v).slice(0, 40), W - P, y); x.textAlign = 'left'; y += 46; });
     y -= 6; dash(); y += 46;
     itemLines.forEach(i => { i.l.forEach((t, k) => { x.font = `600 26px ${F}`; x.fillStyle = INK; x.fillText(t, P, y); if (!k) { x.font = `700 26px ${F}`; x.textAlign = 'right'; x.fillText(i.amt, W - P, y); x.textAlign = 'left'; } y += 36; }); y += 14; });
     y -= 4; dash(); y += 46;

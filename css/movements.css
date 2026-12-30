@@ -1,5 +1,5 @@
 /* Corregir entradas y salidas: marcas «Anulado» / «Editado», botones de fila y modales (js/movements.js) */
-.void-chip,.edit-chip{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;text-decoration:none}
+.void-chip,.edit-chip{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700;white-space:nowrap;text-decoration:none}
 .void-chip{background:var(--danger-soft);color:var(--danger)}
 .edit-chip{background:var(--bg);border:1px solid var(--border);color:var(--muted);font-weight:600}
 tr.mv-void td{color:var(--muted)}
