@@ -114,12 +114,12 @@ function renderShell() {
   state.drawer = false; document.body.classList.remove('no-scroll');
   root.innerHTML = `<div class="app">
     <header class="topbar">
-      <div class="sheet-head"><button type="button" class="grab" aria-label="Cerrar menú"></button><div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>
+      <div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>
       <button type="button" class="avatar" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button>
     </header>
     <div class="scrim" id="scrim"></div>
     <aside class="sidebar" id="sidebar" aria-label="Menú principal">
-      <div class="brand">${LOGO_SVG}${WORDMARK_SVG}<button class="icon-btn drawer-close" id="menu-close" type="button" aria-label="Cerrar menú">${icon('close', 22)}</button></div></div><div class="sheet-body">
+      <div class="sheet-head"><button type="button" class="grab" aria-label="Cerrar menú"></button><div class="brand">${LOGO_SVG}${WORDMARK_SVG}<button class="icon-btn drawer-close" id="menu-close" type="button" aria-label="Cerrar menú">${icon('close', 22)}</button></div></div><div class="sheet-body">
       <nav class="nav" aria-label="Principal">${NAV.map(([id, label, ic]) => navHead(id) +
         `<button data-view="${id}" class="${state.view === id ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic, 20)}<span>${label}</span></button>`).join('')}</nav>
       <div class="side-foot">
