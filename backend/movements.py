@@ -15,6 +15,7 @@ Qué pasa en cada caso (todo en una sola transacción: si algo falla, no se camb
   - Los movimientos de un comprobante o de un pago a proveedor no se tocan desde acá: también mueven otra cuenta (comprobantes / cuenta corriente).
 """
 import re
+import json
 from datetime import datetime, timedelta
 from typing import Optional
 import os
@@ -81,7 +82,18 @@ def _stock(c, sid, r, sign, qty=None):
     qty = r["qty"] if qty is None else qty
     if not r["product_id"] or not qty or qty < 1:
         return True
-    p = c.execute("SELECT id,name,stock FROM products WHERE id=? AND store_id=?", (r["product_id"], sid)).fetchone()
+    p = c.execute("SELECT id,name,stock,combo FROM products WHERE id=? AND store_id=?", (r["product_id"], sid)).fetchone()
+    if p and p["combo"]:                     # combo: se mueve el stock de cada producto que lo forma
+        parts = [c.execute("SELECT id,name,stock FROM products WHERE id=? AND store_id=?", (i, sid)).fetchone() for i in json.loads(p["combo"])]
+        n = r["qty"] if qty is None else qty
+        if not all(parts):
+            return False
+        for x in parts:
+            if sign < 0 and x["stock"] < n:
+                raise HTTPException(400, f"Stock insuficiente de {x['name']}: quedan {x['stock']}.")
+        for x in parts:
+            c.execute("UPDATE products SET stock = stock + ? WHERE id=?", (sign * n, x["id"]))
+        return True
     if not p:
         return False
     if ops.has_variants(c, p["id"]):

@@ -163,6 +163,10 @@ class ProductIn(BaseModel):
     name: str; description: str = ""; price: float = 0; cost: float = 0
     stock: int = 0; min_stock: int = 5; active: bool = True
     category: str = ""; images: list[str] = []
+    promo_price: Optional[float] = None; promo_end: Optional[str] = None      # None = no tocar la promo
+
+class ComboIn(BaseModel):
+    ids: list[int]; name: str; price: float
 
 class SaleIn(BaseModel):
     concept: str = ""; amount: Optional[float] = None; method: str = "Efectivo"
@@ -621,6 +625,11 @@ def check_product(d: ProductIn):
         raise HTTPException(400, "El producto necesita un nombre.")
     if d.price < 0 or d.cost < 0 or d.stock < 0 or d.min_stock < 0:
         raise HTTPException(400, "Precio, costo y stock no pueden ser negativos.")
+    if d.promo_price:
+        if not 0 < d.promo_price < d.price:
+            raise HTTPException(400, "El precio de promo tiene que ser menor al precio normal.")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", d.promo_end or ""):
+            raise HTTPException(400, "Elegí hasta qué día dura la promo.")
     if len(d.images) > 5:
         raise HTTPException(400, "Cada producto admite hasta 5 imágenes.")
     if any(not IMG_URL.match(i) and not image_store.is_ours(i) and (len(i) > 450_000 or not IMG.match(i)) for i in d.images):
@@ -693,9 +702,11 @@ def _warm_now(pid, imgs):
 def list_products(u=Depends(current_user)):
     _warm_store(u["store_id"])                      # si a algún producto le faltan miniaturas, se preparan en segundo plano
     with db.conn() as c:
-        rows = c.execute(f"SELECT id,store_id,name,description,price,cost,stock,min_stock,active,category,img_n,img_v,{IMG_URLS_SQL} FROM products WHERE store_id=? ORDER BY name COLLATE NOCASE", (u["store_id"],)).fetchall()
+        rows = c.execute(f"SELECT id,store_id,name,description,price,cost,stock,min_stock,active,category,promo_price,promo_end,combo,img_n,img_v,{IMG_URLS_SQL} FROM products WHERE store_id=? ORDER BY name COLLATE NOCASE", (u["store_id"],)).fetchall()
         out = ops.attach_variants(c, [clean_product({**{k: v for k, v in dict(r).items() if k not in ("img_n", "img_v", "img_urls")}, "active": bool(r["active"]),
                                        "images": product_images(r)}) for r in rows])
+        for p in out: p["promo_on"] = ops.promo_on(p)
+        ops.apply_combos(c, u["store_id"], out)
     return out
 
 _THUMBS = {}                      # (pid, i, v, w) -> (bytes, mime); caché chica en memoria para no reescalar la misma foto cada vez
@@ -918,6 +929,24 @@ def create_product(d: ProductIn, u=Depends(current_user)):
         pid = c.execute("INSERT INTO products(store_id,name,description,price,cost,stock,min_stock,active,category,images) VALUES (?,?,?,?,?,?,?,?,?,?)",
                         (u["store_id"], d.name.strip(), d.description.strip(), d.price, d.cost, d.stock, d.min_stock, int(d.active), d.category.strip()[:40], json.dumps(imgs))).lastrowid
         save_meta(c, pid, imgs)
+        c.execute("UPDATE products SET promo_price=?, promo_end=? WHERE id=?", (d.promo_price or 0, d.promo_end or "", pid))
+    _warm_now(pid, imgs)
+    return {"id": pid}
+
+@app.post("/api/products/combo")
+def create_combo(d: ComboIn, u=Depends(current_user)):
+    ids, sid, name = list(dict.fromkeys(d.ids)), u["store_id"], d.name.strip()[:120]
+    if not 2 <= len(ids) <= 20 or not name or d.price <= 0:
+        raise HTTPException(400, "Un combo necesita 2 productos o más, un nombre y un precio.")
+    with db.conn() as c:
+        billing.check_product_limit(c, u)
+        rows = [c.execute("SELECT id,name,cost,images,combo FROM products WHERE id=? AND store_id=?", (i, sid)).fetchone() for i in ids]
+        if not all(rows) or any(r["combo"] or ops.has_variants(c, r["id"]) for r in rows):
+            raise HTTPException(400, "No se pueden combinar combos ni productos con variantes.")
+        imgs = [x[0] for x in (parse_images(r["images"]) for r in rows) if x][:5]
+        pid = c.execute("INSERT INTO products(store_id,name,description,price,cost,stock,min_stock,active,category,images,combo) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        (sid, name, "Incluye: " + ", ".join(r["name"] for r in rows), d.price, sum(r["cost"] for r in rows), 0, 0, 1, "Combos", json.dumps(imgs), json.dumps(ids))).lastrowid
+        save_meta(c, pid, imgs)
     _warm_now(pid, imgs)
     return {"id": pid}
 
@@ -932,6 +961,8 @@ def update_product(pid: int, d: ProductIn, u=Depends(current_user)):
                       (d.name.strip(), d.description.strip(), d.price, d.cost, d.stock, d.min_stock, int(d.active), d.category.strip()[:40], json.dumps(imgs), pid, u["store_id"])).rowcount
         if n:
             save_meta(c, pid, imgs)
+            if d.promo_price is not None:
+                c.execute("UPDATE products SET promo_price=?, promo_end=? WHERE id=?", (d.promo_price, d.promo_end or "", pid))
             ops.sync_variant_stock(c, pid)     # con variantes, el stock total es la suma de ellas
     if not n:
         raise HTTPException(404, "Producto inexistente.")
@@ -996,7 +1027,8 @@ def public_catalog(slug: str):
         rank = c.execute("SELECT COUNT(*) FROM catalogs WHERE store_id=? AND id<=?", (sid, s["id"])).fetchone()[0]
         if not ob or not billing.allows(ob, "catalog") or rank > ob["catalog_limit"]:
             raise HTTPException(404, "Este catálogo no está disponible por ahora.")      # plan gratis o fuera del cupo: se apaga
-        prods = c.execute(f"SELECT id,name,description,price,stock,category,img_n,img_v,{IMG_URLS_SQL} FROM products WHERE store_id=? AND active=1 ORDER BY name COLLATE NOCASE", (sid,)).fetchall()
+        prods = c.execute(f"SELECT id,name,description,price,stock,category,promo_price,promo_end,combo,img_n,img_v,{IMG_URLS_SQL} FROM products WHERE store_id=? AND active=1 ORDER BY name COLLATE NOCASE", (sid,)).fetchall()
+        prods = ops.apply_combos(c, sid, [dict(p) for p in prods])
     _warm_store(sid)
     return {"server_now": int(time.time() * 1000),        # hora del servidor: el navegador corrige un reloj mal puesto al calcular «Abierto ahora»
             "store": {"name": s["name"], "type": s["type"], "phone": s["phone"], "logo": s["logo"], "hours": hrs.parse_hours(s["hours"]), "theme": theme_view(parse_theme(s["theme"]), s["id"])},

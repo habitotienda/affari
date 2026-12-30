@@ -13,7 +13,7 @@
     const rows = [];
     products.filter(p => p.active && p.stock > 0).forEach(p => {
       if (p.variants && p.variants.length) p.variants.filter(v => v.stock > 0).forEach(v => rows.push({ key: `${p.id}:${v.id}`, pid: p.id, vid: v.id, name: `${p.name} · ${v.name}`, price: v.price || p.price, cost: v.cost || p.cost || 0, stock: v.stock, img: p.images && p.images[0] }));
-      else rows.push({ key: `${p.id}:0`, pid: p.id, vid: null, name: p.name, price: p.price, cost: p.cost || 0, stock: p.stock, img: p.images && p.images[0] });
+      else rows.push({ key: `${p.id}:0`, pid: p.id, vid: null, name: p.name, price: p.promo_on ? p.promo_price : p.price, cost: p.cost || 0, stock: p.stock, img: p.images && p.images[0] });
     });
     const todayStr = () => { const d = new Date(), z = k => String(k).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
     const S = { step: 1, date: todayStr(), q: '', cart: new Map(), paid: true, method: 'Efectivo', dtype: '%', dval: 0, client: null, concept: '', note: '', receipt: null, busy: false, ...pre };

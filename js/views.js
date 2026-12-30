@@ -27,7 +27,7 @@ function openTicket(m) {
     <p class="muted tk-hint">Los montos ya incluyen el descuento, si lo hubo.</p>` });
 }
 const methodSeg = () => `<div class="field"><label>Medio de pago</label><div class="seg seg3"><label><input type="radio" name="sm" value="Efectivo" checked><span>Efectivo</span></label><label><input type="radio" name="sm" value="Transferencia"><span>Transferencia</span></label><label><input type="radio" name="sm" value="Tarjeta"><span>Tarjeta</span></label></div></div>`;
-const prodOpts = ps => '<option value="">Sin producto (monto libre)</option>' + ps.filter(p => p.active && p.stock > 0).map(p => `<option value="${p.id}" data-price="${p.price}" data-stock="${p.stock}" data-variants="${esc(JSON.stringify((p.variants || []).map(v => ({ id: v.id, name: v.name, price: v.price || p.price, stock: v.stock }))))}">${esc(p.name)} · ${ars(p.price)} · ${p.stock} u.${(p.variants || []).length ? ' · con variantes' : ''}</option>`).join('');
+const prodOpts = ps => '<option value="">Sin producto (monto libre)</option>' + ps.filter(p => p.active && p.stock > 0).map(p => `<option value="${p.id}" data-price="${p.promo_on ? p.promo_price : p.price}" data-stock="${p.stock}" data-variants="${esc(JSON.stringify((p.variants || []).map(v => ({ id: v.id, name: v.name, price: v.price || p.price, stock: v.stock }))))}">${esc(p.name)} · ${ars(p.price)} · ${p.stock} u.${(p.variants || []).length ? ' · con variantes' : ''}</option>`).join('');
 
 function openModal({ title, html, submit = 'Guardar', onSubmit, wide, hideSubmit }) {
   const ov = document.createElement('div'); ov.className = 'modal-overlay';
@@ -299,10 +299,12 @@ async function openProductModal(p) {
       <div class="field"><label>Fotos del producto (hasta 5)</label><div class="gal-ed" data-gal></div><input id="pimg" type="file" accept="image/*" multiple hidden><div class="gal-tools"><button type="button" class="btn-ai" data-aigen>${icon('sparkles', 14)}<span>Crear foto con IA</span></button></div><small class="hint">La primera es la principal. Se optimizan automáticamente. Usá ✂ para recortar y ✨ para dejarla con aspecto de estudio.</small></div>
       <div class="row2">${fld('Precio de venta', `<input id="pp" type="number" min="0" step="any" required value="${p ? p.price : ''}">`, 'pp')}${fld('Costo', `<input id="pc" type="number" min="0" step="any" value="${p ? p.cost : 0}">`, 'pc')}
       ${fld('Stock', `<input id="ps" type="number" min="0" required value="${p ? p.stock : 0}" ${p && (p.variants || []).length ? 'disabled title="Se calcula con las variantes"' : ''}>`, 'ps')}${fld('Alerta de stock bajo', `<input id="pm" type="number" min="0" value="${p ? p.min_stock : 5}">`, 'pm')}</div>
+      ${fld('Precio promo (opcional)', `<input id="ppr" type="number" min="0" step="any" value="${p && p.promo_price ? p.promo_price : ''}" placeholder="Sin promo">`, 'ppr')}${fld('La promo termina el', `<input id="ppe" type="date" value="${v('promo_end') === 'undefined' ? '' : v('promo_end')}">`, 'ppe')}
       <label class="check"><input id="pa" type="checkbox" ${!p || p.active ? 'checked' : ''}>Activo (visible en el catálogo público)</label>`,
     onSubmit: async (f, close) => {
       const body = { name: f.querySelector('#pn').value.trim(), category: f.querySelector('#pk').value.trim(), description: f.querySelector('#pd').value, price: Number(f.querySelector('#pp').value), cost: Number(f.querySelector('#pc').value) || 0,
-        stock: Math.round(Number(f.querySelector('#ps').value)), min_stock: Math.round(Number(f.querySelector('#pm').value)) || 0, active: f.querySelector('#pa').checked, images: imgs };
+        stock: Math.round(Number(f.querySelector('#ps').value)), min_stock: Math.round(Number(f.querySelector('#pm').value)) || 0, active: f.querySelector('#pa').checked, images: imgs,
+        promo_price: Number(f.querySelector('#ppr').value) || 0, promo_end: f.querySelector('#ppe').value };
       await api(p ? `/products/${p.id}` : '/products', { method: p ? 'PUT' : 'POST', body }); await done(close, p ? 'Producto actualizado' : 'Producto creado');
     } });
   const pd = form.querySelector('#pd'), pen = form.querySelector('[data-aidesc]');
@@ -410,8 +412,9 @@ const VIEWS = {
   async inventario(el) {
     const ps = await api('/products'), low = ps.filter(p => p.stock <= p.min_stock).length;
     el.innerHTML = head('Inventario & Stock', `${ps.length} productos · ${low} con stock bajo`, `<button class="btn ai-pencil-btn" data-aiall title="Generar con IA la descripción de los productos que no tienen">${icon('edit', 16)}<span>Descripciones IA</span></button><button class="btn" data-stock>${icon('box')}Ingresar stock</button><button class="btn btn-primary" data-new>${icon('plus')}Nuevo producto</button>`) + `
-      <div class="card tbl-wrap">${ps.length ? `<table><thead><tr><th>Producto</th><th class="num">Costo</th><th class="num">Precio</th><th>Stock</th><th></th></tr></thead><tbody>${ps.map(p => `<tr><td><div class="inv-prod">${p.images && p.images[0] ? `<img class="prod-th" src="${esc(sfThumb(p.images[0], 160))}" alt="" loading="lazy" decoding="async">` : `<span class="prod-th">${esc((p.name[0] || '?').toUpperCase())}</span>`}<div><strong>${esc(p.name)}</strong>${p.active ? '' : ' <span class="pill-stock pill-off">Inactivo</span>'}</div></div></td><td class="num">${ars(p.cost)}</td><td class="num">${ars(p.price)}</td>
+      <div class="card tbl-wrap">${ps.length ? `<table><thead><tr><th>Producto</th><th class="num">Costo</th><th class="num">Precio</th><th>Stock</th><th></th></tr></thead><tbody>${ps.map(p => `<tr data-row="${p.id}"><td><div class="inv-prod">${p.images && p.images[0] ? `<img class="prod-th" src="${esc(sfThumb(p.images[0], 160))}" alt="" loading="lazy" decoding="async">` : `<span class="prod-th">${esc((p.name[0] || '?').toUpperCase())}</span>`}<div><strong>${esc(p.name)}</strong>${p.active ? '' : ' <span class="pill-stock pill-off">Inactivo</span>'}</div></div></td><td class="num">${ars(p.cost)}</td><td class="num">${ars(p.price)}</td>
         <td><span class="pill-stock ${p.stock <= p.min_stock ? 'low' : ''}">${p.stock} u.</span></td><td><div class="act"><button class="btn btn-sm" data-in="${p.id}">+ Stock</button><button class="btn btn-sm" data-edit="${p.id}">Editar</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Todavía no cargaste productos.</div>'}</div>`;
+    productSelect(el.querySelectorAll('tr[data-row]'), ps);
     el.querySelector('[data-stock]').onclick = () => openStockModal(); el.querySelector('[data-new]').onclick = () => openProductModal();
     el.querySelector('[data-aiall]').onclick = e => fillMissingDescriptions(ps, e.currentTarget);
     el.querySelectorAll('[data-in]').forEach(b => b.onclick = () => openStockModal(+b.dataset.in));
@@ -523,6 +526,7 @@ const VIEWS = {
     const drawPeek = () => { peek.textContent = state.cbTab === 'preview' ? 'Seguir editando' : 'Ver cómo queda'; };
     peek.onclick = () => { const to = state.cbTab === 'preview' ? state.cbBack || 'design' : (state.cbBack = state.cbTab, 'preview'); cb.querySelector(`[data-t="${to}"]`).click(); if (to === 'preview') { state.cbWasFull = !!state.cbFull; setFull(true); } else setFull(!!state.cbWasFull); scrollTo(0, 0); cb.scrollTo(0, 0); };
     cb.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', drawPeek)); drawPeek();
+    productSelect(el.querySelectorAll('[data-row]'), ps);
     el.querySelector('[data-new]').onclick = () => openProductModal(); el.querySelector('[data-copy]').onclick = () => copyText(url);
     /* App instalada (PWA): un enlace con target=_blank dentro del alcance abre una ventana nueva SIN historial, y «atrás» cierra la app.
        Navegando en la misma ventana, «atrás» vuelve a #/catalogo. En el navegador común sigue abriendo otra pestaña. */

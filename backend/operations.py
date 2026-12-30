@@ -6,7 +6,7 @@ Reglas contables (iguales en toda la app):
   - Pagar a un proveedor es una salida de caja con supplier_id: NO es gasto del período (la mercadería se cuenta como costo al vender).
 """
 import io, json, re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
@@ -66,6 +66,25 @@ def sync_variant_stock(c, pid):
     if c.execute("SELECT 1 FROM product_variants WHERE product_id=?", (pid,)).fetchone():
         c.execute("UPDATE products SET stock=(SELECT COALESCE(SUM(stock),0) FROM product_variants WHERE product_id=?) WHERE id=?", (pid, pid))
 
+def promo_on(p):
+    """Promo vigente hasta el final del día de promo_end (hora de Argentina)."""
+    today = (datetime.now(timezone.utc) - timedelta(hours=3)).date().isoformat()
+    return 0 < (p.get("promo_price") or 0) < p["price"] and (p.get("promo_end") or "") >= today
+
+def combo_ids(p):
+    return json.loads(p["combo"]) if p.get("combo") else []
+
+def combo_parts(c, sid, p):
+    rows = [c.execute("SELECT id,name,stock,cost,active FROM products WHERE id=? AND store_id=?", (i, sid)).fetchone() for i in combo_ids(p)]
+    return [dict(r) if r else None for r in rows]
+
+def apply_combos(c, sid, products):
+    """El stock de un combo es el del producto que menos tiene (0 si falta alguno o está inactivo)."""
+    for p in products:
+        if p.get("combo"):
+            p["stock"] = min(r["stock"] if r and r["active"] else 0 for r in combo_parts(c, sid, p))
+    return products
+
 def has_variants(c, pid):
     return bool(c.execute("SELECT 1 FROM product_variants WHERE product_id=?", (pid,)).fetchone())
 
@@ -86,10 +105,20 @@ def take_product(c, sid, product_id, qty, variant_id=None):
     """Descuenta stock (del producto o de su variante). Devuelve (producto como dict con price/cost/label efectivos, costo total)."""
     if qty < 1:
         raise HTTPException(400, "La cantidad debe ser al menos 1.")
-    row = c.execute("SELECT id,store_id,name,description,price,cost,stock,min_stock,active,category FROM products WHERE id=? AND store_id=?", (product_id, sid)).fetchone()   # sin la columna images: pesa mucho
+    row = c.execute("SELECT id,store_id,name,description,price,cost,stock,min_stock,active,category,promo_price,promo_end,combo FROM products WHERE id=? AND store_id=?", (product_id, sid)).fetchone()   # sin la columna images: pesa mucho
     if not row:
         raise HTTPException(404, "Producto inexistente.")
     p = dict(row); p["label"], p["variant_name"] = p["name"], None
+    if promo_on(p):
+        p["price"] = p["promo_price"]
+    if p["combo"]:
+        parts = combo_parts(c, sid, p)
+        if any(not r or r["stock"] < qty for r in parts):
+            raise HTTPException(400, f"Stock insuficiente para el combo {p['name']}.")
+        for r in parts:
+            c.execute("UPDATE products SET stock = stock - ? WHERE id=?", (qty, r["id"]))
+        p["variant_id"] = None
+        return p, sum(r["cost"] for r in parts) * qty
     if has_variants(c, p["id"]):
         v = c.execute("SELECT * FROM product_variants WHERE id=? AND product_id=?", (variant_id, p["id"])).fetchone() if variant_id else None
         if not v:

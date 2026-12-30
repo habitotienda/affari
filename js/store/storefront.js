@@ -1,8 +1,16 @@
 /* Catálogo · tienda pública y vista previa del editor.
    mountStore(el, { store, products, slug }) -> { update({ store, products }) } */
+/* Aplica las promos vigentes: price pasa a ser el de promo y oldPrice el normal */
+function sfPromos(list) {
+  const today = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+  return list.map(p => p.promo_price > 0 && p.promo_price < p.price && p.promo_end >= today ? { ...p, price: p.promo_price, oldPrice: p.price } : p);
+}
+const sfPrice = p => `<span class="sf-price">${p.oldPrice ? `<s class="sf-old">${sfArs(p.oldPrice)}</s> ` : ''}${sfArs(p.price)}</span>`;
+const sfUntil = p => p.oldPrice ? `<span class="sf-until">Hasta ${p.promo_end.slice(8)}/${p.promo_end.slice(5, 7)}</span>` : '';
+
 function mountStore(el, init) {
   let stopPromos = () => {}, paused = false;   // paused se ajusta más abajo: en celulares modestos el fondo animado arranca pausado
-  let store = init.store, products = init.products || [], cat = '', flt = { sort: '', min: '', max: '', stock: false }, lb = null, opener = null, drawer = false, formOpen = false, detail = null;
+  let store = init.store, products = sfPromos(init.products || []), cat = '', flt = { sort: '', min: '', max: '', stock: false }, lb = null, opener = null, drawer = false, formOpen = false, detail = null;
   const info = { name: '', phone: '', delivery: '', address: '', note: '' };   // delivery: '' (sin elegir) | 'retiro' | 'envio'
   const byId = id => products.find(p => p.id === id);
   const cart = sfCart(init.slug ? 'affari:cart:' + init.slug : null, byId);
@@ -51,10 +59,10 @@ function mountStore(el, init) {
   const stepHTML = p => p.stock <= 0 ? '<p class="sf-nostock">Sin stock por ahora</p>' : `<div class="sf-actions">${cart.qty(p.id) ? stepper(p, cart.qty(p.id)) : `<button type="button" class="sf-add alt" data-act="inc" data-id="${p.id}">${SF_ICON.cart}${sfEsc(theme().addLabel || 'Agregar')}</button>`}<button type="button" class="sf-add" data-buy="${p.id}">Comprar</button></div>`;
   const card = p => {
     const out = p.stock <= 0;
-    return `<article data-id="${p.id}" class="sf-card${out ? ' out' : ''}"><div class="sf-gal">${sfGallery(p, sfGridW(viewMode() === '1'))}
+    return `<article data-id="${p.id}" class="sf-card${out ? ' out' : ''}"><div class="sf-gal">${sfUntil(p)}${sfGallery(p, sfGridW(viewMode() === '1'))}
       ${out ? '<span class="sf-flag out">Agotado</span>' : p.stock <= 3 ? '<span class="sf-flag">Últimas unidades</span>' : ''}</div>
       <div class="sf-info"><h3><button type="button" class="sf-open">${sfEsc(p.name)}</button></h3>${p.description ? `<p>${sfEsc(p.description)}</p>` : ''}
-      <div class="sf-row"><span class="sf-price">${sfArs(p.price)}</span>${out ? '' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div></div></article>`;
+      <div class="sf-row">${sfPrice(p)}${out ? '' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div></div></article>`;
   };
 
   /* Badges de la cabecera. Con horarios activados: «Abierto ahora / Cierra pronto / Cerrado» calculado al momento + horario semanal desplegable.
@@ -210,7 +218,7 @@ function mountStore(el, init) {
         <header class="sf-dth"><h2>${sfEsc(p.name)}</h2><button type="button" class="sf-x" data-close-detail aria-label="Cerrar">${SF_ICON.close}</button></header>
         <div class="sf-dbody">${img ? `<img class="sf-dimg" src="${sfEsc(sfThumb(img, 640))}" data-full="${sfEsc(sfFull(img))}" alt="${sfEsc(p.name)}" data-dz="0">` : ''}
           ${rest.length ? `<div class="sf-dmore">${rest.map((s, k) => `<img src="${sfEsc(sfThumb(s, 640))}" alt="${sfEsc(p.name)} (foto ${k + 2} de ${rest.length + 1})" decoding="async" data-dz="${k + 1}">`).join('')}</div>` : ''}
-          <div class="sf-row"><span class="sf-price">${sfArs(p.price)}</span>${out ? '<span class="sf-stock">Agotado</span>' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div>
+          <div class="sf-row">${sfPrice(p)}${out ? '<span class="sf-stock">Agotado</span>' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div>
           <p class="sf-dtext">${sfEsc(p.description || '')}</p></div>
         <footer class="sf-dfoot"><div data-step="${p.id}">${stepHTML(p)}</div></footer></section>`);
     if (!embedded) { document.body.style.overflow = 'hidden'; try { history.pushState({ sfd: 1 }, ''); } catch { detail.pushed = false; } }
@@ -326,5 +334,5 @@ function mountStore(el, init) {
   ['touchstart', 'pointerover', 'focusin'].forEach(ev => el.addEventListener(ev, warm, { passive: true }));
   drawAll(); hoursTimer = setInterval(tickHours, 30000);
 
-  return { update(next) { if (next.store) store = next.store; if (next.products) products = next.products; drawAll(); } };
+  return { update(next) { if (next.store) store = next.store; if (next.products) products = sfPromos(next.products); drawAll(); } };
 }
