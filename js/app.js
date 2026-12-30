@@ -125,7 +125,6 @@ function renderShell() {
       <div class="side-foot">
         <button class="btn" id="install-app" type="button" style="display:none">${icon('box')}Instalar aplicación</button>
         ${Billing.chipHtml()}
-        <span class="cash-badge">Caja abierta</span>
         <div class="who"><button type="button" class="avatar" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button><div><strong>${esc(u.name.split(' ')[0])}</strong><small>${esc(u.business)}</small></div></div>
         <button class="btn" id="logout">${icon('logout')}Cerrar sesión</button>
       </div></div>

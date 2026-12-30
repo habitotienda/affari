@@ -313,7 +313,7 @@ td{padding:14px 20px}
   .sidebar .side-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:14px;padding-top:14px}
   .side-foot>*{margin:0}
   .side-foot #install-app{grid-column:1/-1}
-  .side-foot .cash-badge{grid-column:2}
+  .side-foot .plan-chip{grid-column:1/-1}
   .side-foot .plan-chip,.side-foot .cash-badge{height:42px;margin:0;justify-content:center;border-radius:6px;font-size:12.5px}
   .side-foot .who{grid-column:1;min-width:0;padding:0}
   .side-foot #logout{grid-column:2;width:auto;padding:0 12px}
@@ -365,3 +365,7 @@ td{padding:14px 20px}
 }
 
 @media(min-width:901px){.grab{display:none}.sheet-body{display:contents}}
+
+/* Menús sin barra de scroll visible (se sigue pudiendo desplazar) */
+.sidebar,.sidebar .nav,.sidebar .sheet-body{scrollbar-width:none}
+.sidebar::-webkit-scrollbar,.sidebar .nav::-webkit-scrollbar,.sidebar .sheet-body::-webkit-scrollbar{display:none}

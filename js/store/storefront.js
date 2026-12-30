@@ -48,13 +48,13 @@ function mountStore(el, init) {
 
   /* ---------- Piezas de UI ---------- */
   const stepper = (p, n, cls = '') => `<div class="sf-step ${cls}"><button type="button" data-act="dec" data-id="${p.id}" aria-label="Quitar uno de ${sfEsc(p.name)}">−</button><span aria-live="polite">${n}</span><button type="button" data-act="inc" data-id="${p.id}" aria-label="Agregar uno de ${sfEsc(p.name)}" ${n >= p.stock ? 'disabled' : ''}>+</button></div>`;
-  const stepHTML = p => p.stock <= 0 ? '' : cart.qty(p.id) ? stepper(p, cart.qty(p.id)) : `<button type="button" class="sf-add" data-act="inc" data-id="${p.id}">${SF_ICON.cart}${sfEsc(theme().addLabel || 'Agregar')}</button>`;
+  const stepHTML = p => p.stock <= 0 ? '<p class="sf-nostock">Sin stock por ahora</p>' : `<div class="sf-actions">${cart.qty(p.id) ? stepper(p, cart.qty(p.id)) : `<button type="button" class="sf-add alt" data-act="inc" data-id="${p.id}">${SF_ICON.cart}${sfEsc(theme().addLabel || 'Agregar')}</button>`}<button type="button" class="sf-add" data-buy="${p.id}">Comprar</button></div>`;
   const card = p => {
     const out = p.stock <= 0;
-    return `<article class="sf-card${out ? ' out' : ''}"><div class="sf-gal">${sfGallery(p, sfGridW(viewMode() === '1'))}
+    return `<article data-id="${p.id}" class="sf-card${out ? ' out' : ''}"><div class="sf-gal">${sfGallery(p, sfGridW(viewMode() === '1'))}
       ${out ? '<span class="sf-flag out">Agotado</span>' : p.stock <= 3 ? '<span class="sf-flag">Últimas unidades</span>' : ''}</div>
-      <div class="sf-info"><h3>${sfEsc(p.name)}</h3>${p.description ? `<p>${sfEsc(p.description)}</p><button type="button" class="sf-more" data-more="${p.id}" hidden>Ver más</button>` : ''}
-      <div class="sf-row"><span class="sf-price">${sfArs(p.price)}</span>${out ? '' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div><div data-step="${p.id}">${stepHTML(p)}</div></div></article>`;
+      <div class="sf-info"><h3><button type="button" class="sf-open">${sfEsc(p.name)}</button></h3>${p.description ? `<p>${sfEsc(p.description)}</p>` : ''}
+      <div class="sf-row"><span class="sf-price">${sfArs(p.price)}</span>${out ? '' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div></div></article>`;
   };
 
   /* Badges de la cabecera. Con horarios activados: «Abierto ahora / Cierra pronto / Cerrado» calculado al momento + horario semanal desplegable.
@@ -267,8 +267,8 @@ function mountStore(el, init) {
     const T = e.target, a = T.closest('[data-act]'), rm = T.closest('[data-rm]'), ch = T.closest('[data-chip]');
     const vm = T.closest('[data-vmode]');
     if (vm) { vsaved = vm.dataset.vmode; try { VKEY && localStorage.setItem(VKEY, vsaved); } catch {} applyView(); sfRewidth(el, sfGridW(vsaved === '1')); return requestAnimationFrame(markMore); }
-    const nm = T.closest('[data-list] .sf-info h3'); if (nm) { const pid = nm.closest('.sf-card').querySelector('[data-step]').dataset.step; return openDetail(byId(+pid)); }   // tocar el nombre abre el producto
-    const mo = T.closest('[data-more]'); if (mo) return openDetail(byId(+mo.dataset.more));
+    const bu = T.closest('[data-buy]');
+    if (bu) { const id = +bu.dataset.buy; if (!cart.qty(id)) cart.add(id, 1); closeDetail(); return openDrawer(); }
     if (T.closest('[data-close-detail]')) return closeDetail();
     if (a) return cart.add(+a.dataset.id, a.dataset.act === 'inc' ? 1 : -1);
     if (rm) return cart.remove(+rm.dataset.rm);
@@ -286,6 +286,7 @@ function mountStore(el, init) {
     if (T.closest('[data-close-drawer]')) return closeDrawer();
     if (sfGalleryClick(e)) return;
     const dz = T.closest('[data-dz]'); if (dz && detail) return openLightbox(detail.p, +dz.dataset.dz);
+    const oc = T.closest('[data-list] .sf-card'); if (oc) return openDetail(byId(+oc.dataset.id));   // tocar la tarjeta abre la ficha
     const z = T.closest('[data-zoom]');
     if (z) { const p = byId(+z.dataset.zoom); if (p) openLightbox(p, Math.round(z.scrollLeft / z.clientWidth)); return; }
     if (ch) { cat = ch.dataset.chip; drawChips(); drawList(); }

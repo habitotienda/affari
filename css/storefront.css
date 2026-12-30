@@ -433,3 +433,16 @@
   .sf-shell[data-desk="4"]:not([data-view=list]) .sf-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .sf-shell[data-desk="5"]:not([data-view=list]) .sf-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+
+/* Tarjetas: toda la tarjeta abre la ficha; las acciones viven en la ficha */
+.sf-card{cursor:pointer;contain-intrinsic-size:auto 340px}
+.sf-card:active{transform:scale(.98)}
+.sf-open{all:unset;cursor:pointer}
+.sf-card:has(.sf-open:focus-visible){outline:2px solid var(--ac);outline-offset:2px}
+.sf-info .sf-row{margin-top:auto;padding-top:4px}
+.sf-info .sf-price{font-size:18px;font-weight:800}
+.sf-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+.sf-actions .sf-add{width:100%;height:46px;margin:0;padding:0 10px}
+.sf-actions .sf-add.alt{background:transparent;color:var(--tx);border:2px solid var(--ac)}
+.sf-actions .sf-step{height:46px}
+.sf-nostock{text-align:center;color:var(--mu);font-weight:700}
