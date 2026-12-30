@@ -1,0 +1,12 @@
+/* Tarjeta compacta abajo: no tapa ni bloquea el resto de la pantalla */
+.iu{position:fixed;z-index:10000;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));width:calc(100% - 56px);max-width:340px;padding:12px;border-radius:12px;background:#fff;color:#0c2e24;border:1px solid #cfe0d8;box-shadow:0 8px 30px rgba(6,26,19,.35)}
+.iu-top{display:flex;align-items:center;gap:8px}
+.iu-top img{width:44px;height:44px;flex:none}
+.iu-top img:first-child{border:1px solid #cfe0d8;border-radius:10px}
+.iu-top>span{font-size:20px;font-weight:700;color:#0b8f68}
+.iu-top div{min-width:0;margin-left:4px}
+.iu h2{margin:0;font-size:15px}.iu p{margin:2px 0 0;font-size:12px;line-height:1.3}
+.iu-btns{display:flex;gap:8px;margin-top:10px}
+.iu button{flex:1;min-height:36px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.iu-ok{background:#0b7a5a;color:#fff}.iu-later{background:#eef4f1;color:#4c6b60}
+@media(max-width:760px){body:has(.tabbar) .iu{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
