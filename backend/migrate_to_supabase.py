@@ -10,7 +10,7 @@ Crea el esquema si falta, conserva los ids originales y deja las secuencias list
 import sqlite3, sys, os
 import database as db
 
-TABLES = ["users", "stores", "products", "product_variants", "clients", "suppliers", "invoices", "invoice_items", "sales",
+TABLES = ["users", "stores", "catalogs", "products", "product_variants", "clients", "suppliers", "invoices", "invoice_items", "sales",
           "supplier_moves", "cash_closures", "ai_keys", "ai_messages"]          # orden por dependencias
 
 def main():

@@ -1,5 +1,5 @@
-/* Ingreso con Google (Google Identity Services) + paso rápido de alta (negocio y teléfono).
-   Usa api(), httpRequest(), Session, esc(), icon(), textField(), BUSINESS_TYPES (auth.js).
+/* Ingreso con Google (Google Identity Services) + paso rápido de alta (teléfono).
+   Usa api(), httpRequest(), Session, esc(), icon(), textField() (auth.js).
    Si el servidor no tiene GOOGLE_CLIENT_ID, o Google no carga, el botón no aparece y el formulario normal sigue andando. */
 const GoogleAuth = (() => {
   let cfg = null, lib = null, inited = false, onCredential = null;
@@ -28,25 +28,23 @@ const GoogleAuth = (() => {
     google.accounts.id.renderButton(host, { type: 'standard', theme: 'outline', size: 'large', text: opts.text, shape: 'rectangular', logo_alignment: 'left', locale: 'es', width: Math.max(200, Math.min(400, host.clientWidth || 320)) });
   }
 
-  /* Cuenta nueva: pide solo lo imprescindible (negocio + teléfono). El nombre y el email ya vienen de Google. */
+  /* Cuenta nueva: pide solo lo imprescindible (teléfono). El nombre y el email ya vienen de Google. */
   function profileStep(form, g, onSuccess, onBack) {
     const first = esc((g.name || '').split(' ')[0] || 'bienvenido');
     form.innerHTML = `<h1>¡Hola, ${first}!</h1>
-      <p class="sub">Un último paso para dejar tu negocio listo. Ingresás con <b>${esc(g.email)}</b>.</p>
+      <p class="sub">Falta tu teléfono para crear la cuenta. Ingresás con <b>${esc(g.email)}</b>.</p>
       <div id="authError" class="error hidden" role="alert"></div>
-      ${textField('gbiz', 'Nombre del negocio', 'shop', 'Ej: Almacén Don Pepe')}
-      <div class="field"><label for="gtype">Tipo de negocio</label><div class="input">${icon('store')}<select id="gtype">${BUSINESS_TYPES.map(t => `<option>${t}</option>`).join('')}</select></div></div>
       <div class="field"><label for="gphone">Teléfono / WhatsApp <span class="req" title="Obligatorio">*</span></label><div class="input">${icon('phone')}<input id="gphone" type="tel" inputmode="tel" autocomplete="tel" required minlength="8" placeholder="351 555 0123"></div><small class="hint">Con código de área. Lo usamos para identificar tu comercio y enviar recordatorios de cobro.</small></div>
       <button class="btn btn-primary" type="submit">Empezar a usar Affari</button>
       <p class="switch"><button type="button" class="link" id="gback">Usar otra cuenta</button></p>`;
     const $ = i => form.querySelector('#' + i), err = m => { const e = $('authError'); e.textContent = m; e.classList.remove('hidden'); };
-    $('gbiz').focus(); $('gback').onclick = onBack;
+    $('gphone').focus(); $('gback').onclick = onBack;
     form.onsubmit = async ev => {
       ev.preventDefault();
       if (!/^\d{8,15}$/.test($('gphone').value.replace(/\D/g, ''))) { $('gphone').focus(); return err('El teléfono / WhatsApp es obligatorio. Ingresalo con código de área.'); }
       const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
       try {
-        const data = await api('/auth/google/complete', { method: 'POST', body: { ticket: g.ticket, business: $('gbiz').value.trim(), business_type: $('gtype').value, phone: $('gphone').value.trim() } });
+        const data = await api('/auth/google/complete', { method: 'POST', body: { ticket: g.ticket, phone: $('gphone').value.trim() } });
         Session.save(data.token); onSuccess(data.user);
       } catch (e) { err(e.message); btn.disabled = false; }
     };

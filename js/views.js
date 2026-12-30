@@ -379,7 +379,40 @@ async function copyText(t) {
   try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
   toast('Enlace copiado');
 }
-const catalogUrl = () => `${location.origin}/c/${state.user.slug}`;
+const catalogUrl = cat => `${location.origin}/c/${cat.slug}`;
+
+/* ===== Catálogos: crear, editar y borrar ===== */
+const catalogFields = cat => `${fld('Nombre del catálogo', `<input id="kn" required maxlength="80" value="${esc(cat ? cat.name : '')}" placeholder="Ej: Almacén Don Pepe">`, 'kn')}
+  ${fld('Tipo de negocio', `<select id="kt">${BUSINESS_TYPES.map(t => `<option ${cat && t === cat.type ? 'selected' : ''}>${t}</option>`).join('')}</select>`, 'kt')}`;
+const useCatalog = id => { state.catId = id; state.draft = null; };
+async function createCatalog(box) {
+  const known = state.user.catalogs.map(c => c.id);
+  state.user = await api('/catalogs', { method: 'POST', body: { name: box.querySelector('#kn').value, type: box.querySelector('#kt').value } });
+  useCatalog(state.user.catalogs.find(c => !known.includes(c.id)).id); toast('Catálogo creado'); renderShell(); renderView(true);
+}
+function openNewCatalog() {
+  openModal({ title: 'Nuevo catálogo', submit: 'Crear catálogo', html: catalogFields(), onSubmit: async (form, close) => { await createCatalog(form); close(); } });
+}
+function openCatalogSettings(cat, ps) {
+  const all = !cat.product_ids, has = new Set(cat.product_ids || []);
+  const { form, close } = openModal({ title: 'Datos del catálogo', html: `${catalogFields(cat)}
+    ${fld('Enlace', `<div class="slug-in"><span>${esc(location.host)}/c/</span><input id="ks" required pattern="[a-z0-9\\-]{3,40}" value="${esc(cat.slug)}"></div>`, 'ks')}
+    <label class="check"><input type="checkbox" id="kall" ${all ? 'checked' : ''}>Mostrar todos los productos (incluye los que agregues después)</label>
+    <div class="cat-prods" ${all ? 'hidden' : ''}>${ps.length ? ps.map(p => `<label class="check"><input type="checkbox" value="${p.id}" ${all || has.has(p.id) ? 'checked' : ''}>${esc(p.name)}</label>`).join('') : '<p class="hint">Todavía no cargaste productos.</p>'}</div>
+    <button type="button" class="btn btn-sm btn-danger" data-rmcat>Eliminar este catálogo</button>`,
+    onSubmit: async (f, done) => {
+      const q = s => f.querySelector(s);
+      state.user = await api(`/catalogs/${cat.id}`, { method: 'PUT', body: { name: q('#kn').value, type: q('#kt').value, slug: q('#ks').value,
+        product_ids: q('#kall').checked ? null : [...f.querySelectorAll('.cat-prods input:checked')].map(i => +i.value) } });
+      done(); toast('Catálogo actualizado'); refresh();
+    } });
+  form.querySelector('#kall').onchange = e => { form.querySelector('.cat-prods').hidden = e.target.checked; };
+  form.querySelector('[data-rmcat]').onclick = async () => {
+    if (!confirm(`¿Eliminar el catálogo "${cat.name}"? Su enlace deja de funcionar. Tus productos no se borran.`)) return;
+    try { state.user = await api(`/catalogs/${cat.id}`, { method: 'DELETE' }); useCatalog(null); close(); toast('Catálogo eliminado'); refresh(); }
+    catch (e) { toast(e.message); }
+  };
+}
 
 /* ===== Vistas ===== */
 const head = (h, p, actions = '') => `<header class="page-head"><div><h1>${h}</h1><p>${p}</p></div><div class="toolbar">${actions}</div></header>`;
@@ -416,15 +449,33 @@ const VIEWS = {
     el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openProductModal(ps.find(p => p.id == b.dataset.edit)));
   },
   async catalogo(el) {
-    const ps = await api('/products'), u = state.user, url = catalogUrl();
-    const dr = state.draft ||= { theme: { ...SF_DEF, ...(u.theme || {}) }, logo: u.logo || null, logoDirty: false, dirty: false };
+    const u = state.user, cats = u.catalogs || [], limit = (u.billing || {}).catalog_limit || 0;
+    if (!cats.length) {                       // cuenta nueva: el primer paso es crear el catálogo
+      el.innerHTML = head('Creá tu catálogo', 'Ponele nombre y elegí el rubro. Después lo diseñás a tu gusto.') + `<div class="card cfg"><form id="newcat">
+        <div class="error hidden" data-err role="alert"></div>${catalogFields()}<button class="btn btn-primary">Crear catálogo</button></form></div>`;
+      el.querySelector('#newcat').onsubmit = async e => {
+        e.preventDefault(); const f = e.currentTarget, b = f.querySelector('button'); b.disabled = true;
+        try { await createCatalog(f); }
+        catch (err) { const m = f.querySelector('[data-err]'); m.textContent = err.message; m.classList.remove('hidden'); b.disabled = false; }
+      };
+      return;
+    }
+    const ps = await api('/products'), cat = cats.find(c => c.id === state.catId) || cats[0], url = catalogUrl(cat);
+    if (state.catId !== cat.id) useCatalog(cat.id);
+    const shown = () => cat.product_ids ? ps.filter(p => cat.product_ids.includes(p.id)) : ps;
+    const dr = state.draft ||= { theme: { ...SF_DEF, ...(cat.theme || {}) }, logo: cat.logo || null, logoDirty: false, dirty: false };
     const t = dr.theme, tab = state.cbTab ||= 'design', sec = state.cbSec ||= 'plantillas';
     const SECS = [['plantillas', 'Plantillas', 'palette'], ['marca', 'Marca', 'store'], ['imagenes', 'Imágenes', 'image'], ['fondo', 'Fondo', 'spark'], ['estilo', 'Estilo', 'sliders']];
-    const preview = () => ({ name: u.business, type: u.business_type, phone: u.phone, logo: dr.logo, theme: dr.theme, hours: state.user.hours });
+    const preview = () => ({ name: cat.name, type: cat.type, phone: u.phone, logo: dr.logo, theme: dr.theme, hours: state.user.hours });
     const seg = (name, opts, val, cls = '') => `<div class="seg ${cls}">${opts.map(([o, l]) => `<label><input type="radio" name="${name}" value="${o}" ${String(o) === String(val) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
     const B = BD.cards(t);
     const card = (title, body) => `<div class="card"><div class="section-title">${title}</div><div class="cfg-body">${body}</div></div>`;
     el.innerHTML = head('Catálogo Digital', 'Armá tu tienda online a tu medida y compartila por WhatsApp.', `<button class="btn" data-full>${icon('sliders')}<span>Pantalla completa</span></button><button class="btn btn-primary" data-new>${icon('plus')}Nuevo producto</button>`) + `
+      <div class="cat-bar">${cats.map(c => `<button type="button" class="btn btn-sm${c.id === cat.id ? ' btn-primary' : ''}" data-cat="${c.id}" aria-pressed="${c.id === cat.id}">${esc(c.name)}${c.paused ? ' · en pausa' : ''}</button>`).join('')}
+        <button type="button" class="btn btn-sm" data-newcat ${cats.length >= limit ? 'disabled' : ''}>${icon('plus', 16)}Nuevo catálogo</button>
+        <button type="button" class="btn btn-sm" data-catcfg>${icon('settings', 16)}Datos y productos</button>
+        <small class="hint">${cats.length} de ${limit} catálogos</small></div>
+      ${cat.paused ? '<div class="error" role="status">Este catálogo está en pausa porque supera el cupo de tu plan. Sus clientes no pueden verlo.</div>' : ''}
       <div class="card share"><code>${esc(url)}</code><button class="btn" data-copy>Copiar Enlace del Catálogo</button><button class="btn" data-qr>Generar Código QR</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Abrir tienda</a></div>
       <div class="cb${state.cbWide ? ' wide' : ''}" data-tab="${tab}">
         <button type="button" class="cb-exit" data-exit>${icon('close', 18)}Salir de pantalla completa</button>
@@ -436,7 +487,7 @@ const VIEWS = {
             <div class="sec" data-sec="plantillas">${B.plantillas}</div>
             <div class="sec" data-sec="marca">
               ${card('Logo del comercio', `<div class="logo-row"><div class="logo-prev" data-logoprev></div><div><label class="btn btn-sm" for="logoIn" style="cursor:pointer">Subir logo</label><input id="logoIn" type="file" accept="image/*" hidden><button type="button" class="btn btn-sm btn-danger" data-nologo>Quitar</button><p class="hint" style="margin-top:6px">PNG o JPG. Se ajusta solo y aparece en la cabecera.</p></div></div>`)}
-              ${card('Textos', `${fld('Título principal', `<input name="title" maxlength="80" value="${esc(t.title)}" placeholder="${esc(u.business)}">`)}
+              ${card('Textos', `${fld('Título principal', `<input name="title" maxlength="80" value="${esc(t.title)}" placeholder="${esc(cat.name)}">`)}
                 <div class="field"><label>Descripción del comercio</label><textarea name="description" maxlength="300" placeholder="Contá en una frase qué vendés">${esc(t.description)}</textarea></div>
                 ${fld('Banner o aviso', `<input name="banner" maxlength="140" value="${esc(t.banner)}" placeholder="¡Envíos gratis a partir de $15.000!">`)}
                 ${B.textos}
@@ -463,7 +514,7 @@ const VIEWS = {
         <div class="cb-prev"><div class="prev-bar"><strong>Vista Previa en Vivo</strong><div class="seg"><label><input type="radio" name="vp" value="m" ${state.cbWide ? '' : 'checked'}><span>Móvil</span></label><label><input type="radio" name="vp" value="d" ${state.cbWide ? 'checked' : ''}><span>Escritorio</span></label></div></div>
           <div class="phone" data-frame><div class="dbar" aria-hidden="true"><i></i><i></i><i></i><span>${esc(url.replace(/^https?:\/\//, ''))}</span></div><div class="stage" data-stage><div class="vp" data-preview></div></div></div></div>
       </div>`;
-    const ctl = mountStore(el.querySelector('[data-preview]'), { store: preview(), products: ps });
+    const ctl = mountStore(el.querySelector('[data-preview]'), { store: preview(), products: shown() });
     const cb = el.querySelector('.cb'), design = el.querySelector('[data-design]'), lp = el.querySelector('[data-logoprev]'), dirty = el.querySelector('[data-dirty]');
     const drawLogo = () => { lp.innerHTML = dr.logo ? `<img src="${dr.logo}" alt="Logo">` : icon('store', 26); };
     const discard = design.querySelector('[data-discard]');
@@ -494,7 +545,7 @@ const VIEWS = {
     design.querySelector('[data-nologo]').onclick = () => { dr.logo = null; dr.logoDirty = true; drawLogo(); sync(); };
     design.querySelector('[data-save]').onclick = async e => {
       e.currentTarget.disabled = true;
-      try { state.user = await api('/store/design', { method: 'PUT', body: { theme: dr.theme, logo: dr.logoDirty ? (dr.logo || '') : null } }); state.draft = null; toast('Diseño guardado'); refresh(); }
+      try { state.user = await api(`/catalogs/${cat.id}/design`, { method: 'PUT', body: { theme: dr.theme, logo: dr.logoDirty ? (dr.logo || '') : null } }); state.draft = null; toast('Diseño guardado'); refresh(); }
       catch (err) { toast(err.message); e.currentTarget.disabled = false; }
     };
     cb.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { state.cbTab = cb.dataset.tab = b.dataset.t; cb.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('active', x === b)); });
@@ -505,7 +556,7 @@ const VIEWS = {
     el.querySelectorAll('[data-qe]').forEach(i => i.onchange = async () => {
       const p = ps.find(p => p.id == i.closest('[data-row]').dataset.row), k = i.dataset.qe, v = k === 'price' ? Number(i.value) : i.value.trim();
       if ((k === 'name' && !v) || (k === 'price' && (i.value === '' || !(v >= 0)))) { i.value = p[k]; return toast('Ese valor no es válido'); }
-      try { await api(`/products/${p.id}`, { method: 'PUT', body: { ...p, [k]: v } }); p[k] = v; ctl.update({ products: ps }); toast('Producto actualizado'); }
+      try { await api(`/products/${p.id}`, { method: 'PUT', body: { ...p, [k]: v } }); p[k] = v; ctl.update({ products: shown() }); toast('Producto actualizado'); }
       catch (err) { i.value = p[k] ?? ''; toast(err.message); }
     });
     const pq = el.querySelector('[data-pq]');
@@ -518,29 +569,33 @@ const VIEWS = {
     const drawPeek = () => { peek.textContent = state.cbTab === 'preview' ? 'Seguir editando' : 'Ver cómo queda'; };
     peek.onclick = () => { const to = state.cbTab === 'preview' ? state.cbBack || 'design' : (state.cbBack = state.cbTab, 'preview'); cb.querySelector(`[data-t="${to}"]`).click(); if (to === 'preview') { state.cbWasFull = !!state.cbFull; setFull(true); } else setFull(!!state.cbWasFull); scrollTo(0, 0); cb.scrollTo(0, 0); };
     cb.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', drawPeek)); drawPeek();
+    el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+      if (+b.dataset.cat === cat.id || (dr.dirty && !confirm('Hay cambios de diseño sin guardar. ¿Descartarlos?'))) return;
+      useCatalog(+b.dataset.cat); refresh();
+    });
+    el.querySelector('[data-newcat]').onclick = openNewCatalog; el.querySelector('[data-catcfg]').onclick = () => openCatalogSettings(cat, ps);
     el.querySelector('[data-new]').onclick = () => openProductModal(); el.querySelector('[data-copy]').onclick = () => copyText(url);
     /* App instalada (PWA): un enlace con target=_blank dentro del alcance abre una ventana nueva SIN historial, y «atrás» cierra la app.
        Navegando en la misma ventana, «atrás» vuelve a #/catalogo. En el navegador común sigue abriendo otra pestaña. */
     const openStore = el.querySelector('.share a[href]');
     if (openStore) openStore.onclick = e => { if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) { e.preventDefault(); location.href = url; } };
-    el.querySelector('[data-qr]').onclick = () => openModal({ title: 'Código QR del catálogo', hideSubmit: true, html: `<div class="qr"><img src="/api/public/${u.slug}/qr.svg" alt="Código QR del catálogo"><code>${esc(url)}</code>
-      <div class="qr-actions"><a class="btn" download="affari-catalogo-qr.svg" href="/api/public/${u.slug}/qr.svg">Descargar QR</a><a class="btn btn-primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Mirá el catálogo de ${u.business}: ${url}`)}">${icon('whatsapp', 16)}Compartir por WhatsApp</a></div></div>` });
+    el.querySelector('[data-qr]').onclick = () => openModal({ title: 'Código QR del catálogo', hideSubmit: true, html: `<div class="qr"><img src="/api/public/${cat.slug}/qr.svg" alt="Código QR del catálogo"><code>${esc(url)}</code>
+      <div class="qr-actions"><a class="btn" download="affari-catalogo-qr.svg" href="/api/public/${cat.slug}/qr.svg">Descargar QR</a><a class="btn btn-primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Mirá el catálogo de ${cat.name}: ${url}`)}">${icon('whatsapp', 16)}Compartir por WhatsApp</a></div></div>` });
     el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openProductModal(ps.find(p => p.id == b.dataset.edit)));
     el.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { const p = ps.find(p => p.id == b.dataset.tog); await api(`/products/${p.id}`, { method: 'PUT', body: { ...p, active: !p.active } }); toast(p.active ? 'Producto desactivado' : 'Producto activado'); refresh(); });
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const p = ps.find(p => p.id == b.dataset.del); if (!confirm(`¿Eliminar "${p.name}"?`)) return; await api(`/products/${p.id}`, { method: 'DELETE' }); toast('Producto eliminado'); refresh(); });
   },
   async config(el) {
     const u = state.user;
-    el.innerHTML = head('Configuración', 'Datos del negocio, enlace del catálogo y mensaje de cobro.') + photoCard(u) + `<div class="card cfg"><div class="section-title">Mi negocio</div><form id="cfg">
+    el.innerHTML = head('Configuración', 'Datos del negocio y mensaje de cobro.') + photoCard(u) + `<div class="card cfg"><div class="section-title">Mi negocio</div><form id="cfg">
       <div class="error hidden" data-err role="alert"></div>${fld('Nombre del negocio', `<input id="cn" required value="${esc(u.business)}">`, 'cn')}
       ${fld('Tipo de negocio', `<select id="ct">${BUSINESS_TYPES.map(t => `<option ${t === u.business_type ? 'selected' : ''}>${t}</option>`).join('')}</select>`, 'ct')}
-      ${fld('Enlace del catálogo', `<div class="slug-in"><span>${esc(location.host)}/c/</span><input id="cs" required pattern="[a-z0-9\\-]{3,40}" value="${esc(u.slug)}"></div>`, 'cs')}
       <div class="field"><label for="ctpl">Mensaje de recordatorio de cobro</label><textarea id="ctpl">${esc(u.reminder_tpl)}</textarea><small class="hint">Variables: {cliente}, {saldo}, {negocio}</small></div>
       <p class="muted" style="margin-bottom:14px">Cuenta: ${esc(u.name)} · ${esc(u.email)} · ${esc(u.phone)}</p><button class="btn btn-primary">Guardar cambios</button></form></div>`;
     el.querySelector('#cfg').onsubmit = async e => {
       e.preventDefault();
       try {
-        state.user = await api('/store', { method: 'PUT', body: { name: el.querySelector('#cn').value, type: el.querySelector('#ct').value, slug: el.querySelector('#cs').value, reminder_tpl: el.querySelector('#ctpl').value } });
+        state.user = await api('/store', { method: 'PUT', body: { name: el.querySelector('#cn').value, type: el.querySelector('#ct').value, reminder_tpl: el.querySelector('#ctpl').value } });
         toast('Cambios guardados'); renderShell(); renderView(true);
       } catch (err) { const m = el.querySelector('[data-err]'); m.textContent = err.message; m.classList.remove('hidden'); }
     };

@@ -245,3 +245,7 @@ tr.tk-row{cursor:pointer}tr.tk-row:focus-visible{outline:2px solid var(--primary
   .card.share .btn{padding:8px 4px;font-size:12px;justify-content:center;text-align:center}
   .cb{margin-top:8px}
 }
+
+/* Selector de catálogos */
+.cat-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.cat-prods{max-height:220px;overflow:auto;margin-bottom:12px}

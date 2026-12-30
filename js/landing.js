@@ -14,8 +14,8 @@ const LP_BENEFITS = [
 ];
 const LP_PLANS = [
   { name: 'Gratis', price: '$0', per: '', note: 'Después de tus 7 días de prueba con todo incluido', items: ['Caja básica', 'Cuaderno de fiados', 'Hasta 50 productos'], cta: 'Empezar gratis' },
-  { name: 'Pro', price: '$9.900', per: '/mes', hot: true, plan: 'pro', items: ['Productos ilimitados', 'Catálogo digital', 'Recordatorios por WhatsApp', 'Reportes avanzados', 'Asistente IA', 'Estudio de Diseño'], cta: 'Probar Pro' },
-  { name: 'Negocio', price: '$19.900', per: '/mes', plan: 'negocio', items: ['Todo lo de Pro', 'Varios usuarios', 'Varias sucursales', 'Soporte prioritario'], cta: 'Elegir Negocio' }
+  { name: 'Pro', price: '$9.900', per: '/mes', hot: true, plan: 'pro', items: ['Productos ilimitados', '2 catálogos digitales', 'Recordatorios por WhatsApp', 'Reportes avanzados', 'Asistente IA', 'Estudio de Diseño'], cta: 'Probar Pro' },
+  { name: 'Negocio', price: '$19.900', per: '/mes', plan: 'negocio', items: ['Todo lo de Pro', 'Hasta 5 catálogos digitales', 'Varios usuarios', 'Varias sucursales', 'Soporte prioritario'], cta: 'Elegir Negocio' }
 ];
 
 function renderLanding(root, { onLogin, onRegister }) {

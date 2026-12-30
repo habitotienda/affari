@@ -55,23 +55,21 @@ with db.conn() as c: assert c.execute("SELECT COUNT(*) FROM users").fetchone()[0
 # 3) el ticket NO sirve como sesión (ni su 'sub'), y uno falso tampoco como ticket
 assert auth.decode_token(r["ticket"]) is None
 assert auth.read_ticket(auth.create_token(1), "google_signup") is None
-fails(complete, 401, mk(ticket="basura", business="X", business_type="Kiosco", phone="3515550123"))
+fails(complete, 401, mk(ticket="basura", phone="3515550123"))
 
 # 4) validaciones del paso rápido
-fails(complete, 400, mk(ticket=r["ticket"], business="  ", business_type="Kiosco", phone="3515550123"))
-fails(complete, 400, mk(ticket=r["ticket"], business="Kiosco Ana", business_type="Kiosco", phone="123"))
+fails(complete, 400, mk(ticket=r["ticket"], phone="123"))
 
 # 5) alta completa
-ok = complete(mk(ticket=r["ticket"], business="Kiosco Ana", business_type="Kiosco", phone="351 555-0123"))
-uid = auth.decode_token(ok["token"]); assert uid and ok["user"]["business"] == "Kiosco Ana" and ok["user"]["hours"]["enabled"] is False
+ok = complete(mk(ticket=r["ticket"], phone="351 555-0123"))
+uid = auth.decode_token(ok["token"]); assert uid and ok["user"]["business"] == "Marcela Gómez" and ok["user"]["hours"]["enabled"] is False
 with db.conn() as c:
     row = c.execute("SELECT phone, google_sub, password_hash FROM users WHERE id=?", (uid,)).fetchone()
     assert row["phone"] == "3515550123" and row["google_sub"] == "111" and row["password_hash"]
-    assert c.execute("SELECT slug FROM stores WHERE user_id=?", (uid,)).fetchone()["slug"] == "kiosco-ana"
 
 # 6) segunda vez con el mismo Google → entra directo; completar de nuevo → 409
 assert auth.decode_token(login(mk(credential="ok"))["token"]) == uid
-fails(complete, 409, mk(ticket=r["ticket"], business="Otra", business_type="Otro", phone="3515559999"))
+fails(complete, 409, mk(ticket=r["ticket"], phone="3515559999"))
 
 # 7) cuenta creada con email+contraseña y luego Google con el mismo email verificado → se vincula, sin duplicar
 with db.conn() as c:
@@ -83,7 +81,7 @@ with db.conn() as c: assert c.execute("SELECT google_sub FROM users WHERE id=?",
 
 # 8) teléfono repetido → 409
 G.verify_google = lambda _: {"sub": "333", "email": "nuevo@gmail.com", "name": "Nuevo"}
-t = login(mk(credential="ok"))["ticket"]; fails(complete, 409, mk(ticket=t, business="Dup", business_type="Otro", phone="351-555-0123"))
+t = login(mk(credential="ok"))["ticket"]; fails(complete, 409, mk(ticket=t, phone="351-555-0123"))
 
 # 9) sin GOOGLE_CLIENT_ID → 503
 os.environ["GOOGLE_CLIENT_ID"] = ""; fails(login, 503, mk(credential="x"))

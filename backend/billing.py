@@ -22,13 +22,14 @@ PLAN_DAYS = int(os.getenv("PLAN_DAYS", "30"))
 CARD_TRIAL_DAYS = int(os.getenv("CARD_TRIAL_DAYS", "30"))   # días extra al conectar la tarjeta (una sola vez)
 SUB_PLAN = "pro"                                              # plan que se cobra al terminar esos días
 FREE_PRODUCT_LIMIT = 50
+CATALOG_LIMITS = {"free": 0, "pro": 2, "negocio": 5}
 PRICES = {"pro": float(os.getenv("PRO_PRICE", "9900")), "negocio": float(os.getenv("NEGOCIO_PRICE", "19900"))}
 TITLES = {"pro": "Affari Pro", "negocio": "Affari Negocio"}
 
 # Funciones avanzadas: se desbloquean con trial / Pro / Negocio. Gratis solo conserva caja, fiados y hasta 50 productos.
 FEATURES = ("ai", "catalog", "studio", "reports", "reminders", "advanced")
 # Prefijo de ruta de la API → función que lo exige (lo aplica el middleware de app.py). «advanced» = flujo de caja, proveedores, deudas y comprobantes.
-GATES = (("/api/ai", "ai"), ("/api/reports", "reports"), ("/api/store/design", "catalog"),
+GATES = (("/api/ai", "ai"), ("/api/reports", "reports"), ("/api/catalogs", "catalog"),
          ("/api/cashflow", "advanced"), ("/api/suppliers", "advanced"), ("/api/debts", "advanced"),
          ("/api/invoices", "advanced"), ("/api/fiscal", "advanced"))
 LOCK_MSG = "Esta función es parte de los planes Pro y Negocio. Elegí un plan para desbloquearla."
@@ -70,6 +71,7 @@ def access(row):
     return {"offer": offer, "card_trial_days": CARD_TRIAL_DAYS, "subscription": subscription,
             "plan": plan, "state": state, "features": list(FEATURES) if full else [],
             "product_limit": None if full else FREE_PRODUCT_LIMIT,
+            "catalog_limit": CATALOG_LIMITS[plan],
             "until": fmt(until) if until else None,
             "days_left": max(0, (until - t).days + (1 if (until - t).seconds else 0)) if until else None,
             "trial_ends_at": fmt(trial_end), "prices": PRICES}

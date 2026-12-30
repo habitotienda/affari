@@ -175,6 +175,8 @@ MIGRATIONS = [
     ("sales", "sent_at", "TEXT"), ("sales", "discount", "REAL NOT NULL DEFAULT 0"),
     ("sales", "receipt_note", "TEXT"), ("sales", "receipt_concept", "TEXT"),
     ("quotes", "sent_at", "TEXT"),
+    # 1 = el comercio ya usa la tabla catalogs (0 = cuenta anterior: su catálogo se copia una sola vez)
+    ("stores", "catalogs_ready", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 def img_meta(images):
@@ -198,7 +200,7 @@ def slugify(text):
 
 def unique_slug(c, base, exclude_id=None):
     base, n, slug = slugify(base), 1, slugify(base)
-    while c.execute("SELECT 1 FROM stores WHERE slug=? AND id IS NOT ?", (slug, exclude_id)).fetchone():
+    while c.execute("SELECT 1 FROM catalogs WHERE slug=? AND id IS NOT ?", (slug, exclude_id)).fetchone():
         n += 1; slug = f"{base[:36]}-{n}"
     return slug
 
@@ -218,6 +220,13 @@ def backfill_sale_items(c):
             c.execute("UPDATE sales SET product_id=?, product_name=?, qty=? WHERE id=?",
                       (prods.get((r["store_id"], name.lower())), name, int(m.group(1)), r["id"]))
 
+def backfill_catalogs(c):
+    """Cuentas anteriores a los catálogos múltiples: su catálogo (mismo enlace y diseño) pasa a ser el primero."""
+    for s in c.execute("SELECT id, name, type, slug, theme, logo FROM stores WHERE catalogs_ready=0").fetchall():
+        c.execute("INSERT INTO catalogs(store_id,name,type,slug,theme,logo) VALUES (?,?,?,?,?,?)",
+                  (s["id"], s["name"], s["type"], s["slug"] or unique_slug(c, s["name"]), s["theme"], s["logo"]))
+        c.execute("UPDATE stores SET catalogs_ready=1 WHERE id=?", (s["id"],))
+
 def init_db():
     with conn() as c:
         if IS_PG:
@@ -234,8 +243,7 @@ def init_db():
             for tbl, col, ddl in MIGRATIONS:
                 if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({tbl})")}:
                     c.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {ddl}")
-        for r in c.execute("SELECT id, name FROM stores WHERE slug IS NULL").fetchall():
-            c.execute("UPDATE stores SET slug=? WHERE id=?", (unique_slug(c, r["name"], r["id"]), r["id"]))
+        backfill_catalogs(c)
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_store_slug ON stores(slug)")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub)")      # varios NULL permitidos; un Google = una cuenta
         c.execute("CREATE INDEX IF NOT EXISTS idx_sales_product ON sales(store_id, product_id)")

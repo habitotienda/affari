@@ -75,9 +75,6 @@ function renderAuth(root, onSuccess, startMode = 'login', onBack = null) {
           <div class="auth-links"><span></span><button type="button" class="link" id="forgot">¿Olvidaste tu contraseña?</button></div>
           <button class="btn btn-primary" type="submit">Iniciar sesión en Affari</button>` : `
           ${textField('name', 'Tu nombre completo', 'user', 'Ej: Marcela Gómez')}
-          ${textField('business', 'Nombre del negocio', 'shop', 'Ej: Almacén Don Pepe')}
-          <div class="field"><label for="btype">Tipo de negocio</label><div class="input">${icon('store')}
-            <select id="btype">${BUSINESS_TYPES.map(t => `<option>${t}</option>`).join('')}</select></div></div>
           ${textField('email', 'Email', 'mail', 'tu@email.com', 'email')}
           <div class="field"><label for="phone">Teléfono / WhatsApp <span class="req" title="Obligatorio">*</span></label><div class="input">${icon('phone')}<input id="phone" type="tel" inputmode="tel" autocomplete="tel" required aria-required="true" minlength="8" placeholder="351 555 0123"></div><small class="hint">Con código de área. Lo usamos para identificar tu comercio y enviar recordatorios de cobro.</small></div>
           ${passField('password', 'Contraseña')}
@@ -100,7 +97,7 @@ function renderAuth(root, onSuccess, startMode = 'login', onBack = null) {
     };
     GoogleAuth.mount($('gsi'), {                                   // botón «Continuar con Google» (solo si el servidor lo tiene configurado)
       text: login ? 'signin_with' : 'signup_with', onError: showErr,
-      onResult: data => data.token ? (Session.save(data.token), onSuccess(data.user)) : GoogleAuth.profileStep($('authForm'), data, onSuccess, draw)
+      onResult: data => data.token ? (Session.save(data.token), onSuccess(data.user)) : GoogleAuth.profileStep($('authForm'), data, u => onSuccess(u, true), draw)
     });
     $('authForm').onsubmit = async ev => {
       ev.preventDefault();
@@ -109,8 +106,8 @@ function renderAuth(root, onSuccess, startMode = 'login', onBack = null) {
       try {
         const data = login
           ? await api('/login', { method: 'POST', body: { identifier: $('identifier').value.trim(), password: $('password').value } })
-          : await api('/register', { method: 'POST', body: { name: $('name').value.trim(), business: $('business').value.trim(), business_type: $('btype').value, email: $('email').value.trim(), phone: $('phone').value.trim(), password: $('password').value } });
-        Session.save(data.token); onSuccess(data.user);
+          : await api('/register', { method: 'POST', body: { name: $('name').value.trim(), email: $('email').value.trim(), phone: $('phone').value.trim(), password: $('password').value } });
+        Session.save(data.token); onSuccess(data.user, !login);
       } catch (e) { showErr(e.message); btn.disabled = false; }
     };
   };

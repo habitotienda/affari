@@ -5,8 +5,8 @@ Flujo (el navegador nunca ve una contraseña ni habla con Google por su cuenta):
   2. POST /api/auth/google {credential}
        - cuenta ya existente (por Google o por el mismo email verificado)  → {token, user}      (entra directo)
        - cuenta nueva                                                    → {needs_profile, ticket, name, email}
-  3. Solo para cuentas nuevas, una pantalla pide lo mínimo (negocio + teléfono):
-     POST /api/auth/google/complete {ticket, business, business_type, phone}  → {token, user}
+  3. Solo para cuentas nuevas, una pantalla pide lo mínimo (teléfono):
+     POST /api/auth/google/complete {ticket, phone}  → {token, user}
 
 Configuración: GOOGLE_CLIENT_ID en .env (Google Cloud Console → APIs y servicios → Credenciales → ID de cliente de OAuth, tipo «Aplicación web»;
 en «Orígenes de JavaScript autorizados» agregá http://localhost:8000 y tu dominio). Sin esa variable el botón simplemente no aparece.
@@ -43,8 +43,6 @@ class GoogleIn(BaseModel):
 
 class GoogleCompleteIn(BaseModel):
     ticket: str
-    business: str
-    business_type: str = "Otro"
     phone: str
 
 
@@ -81,9 +79,7 @@ def make_router(load_user, public_user):
         t = auth.read_ticket(d.ticket, "google_signup")
         if not t:
             raise HTTPException(401, "Se venció el paso de registro. Volvé a tocar «Continuar con Google».")
-        business, phone = d.business.strip(), re.sub(r"\D", "", d.phone or "")
-        if not business:
-            raise HTTPException(400, "Completá el nombre del negocio.")
+        phone = re.sub(r"\D", "", d.phone or "")
         if not 8 <= len(phone) <= 15:
             raise HTTPException(400, "El teléfono / WhatsApp es obligatorio. Ingresalo con código de área.")
         with db.conn() as c:
@@ -94,7 +90,7 @@ def make_router(load_user, public_user):
             # La contraseña queda aleatoria (la columna es obligatoria): esta cuenta entra siempre con Google.
             uid = c.execute("INSERT INTO users(name,email,phone,password_hash,google_sub,trial_ends_at) VALUES (?,?,?,?,?,?)",
                             (t["name"], t["email"], phone, auth.hash_password(secrets.token_urlsafe(32)), t["gsub"], billing.trial_end_str())).lastrowid
-            c.execute("INSERT INTO stores(user_id,name,type,slug) VALUES (?,?,?,?)", (uid, business, d.business_type.strip()[:40] or "Otro", db.unique_slug(c, business)))
+            c.execute("INSERT INTO stores(user_id,name,type,catalogs_ready) VALUES (?,?,?,1)", (uid, t["name"], "Otro"))
             user = public_user(load_user(c, uid, logo=True))
         return {"token": auth.create_token(uid), "user": user}
 

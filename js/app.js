@@ -245,7 +245,8 @@ async function boot() {
       Session.clear();
     }
   }
-  const onAuth = u => { state.user = u; state.view = initialView(); renderShell(); renderView(); warmIdle(); Billing.afterLogin(); };
+  const onAuth = (u, isNew) => { state.user = u; if (isNew) history.replaceState(history.state, '', routeOf('catalogo')); state.view = initialView();   // cuenta nueva: directo a crear el catálogo
+    state.catId = null; state.draft = null; renderShell(); renderView(); warmIdle(); Billing.afterLogin(); };
   const showAuth = mode => { window.scrollTo(0, 0); renderAuth(root, onAuth, mode, showLanding); };
   function showLanding() { window.scrollTo(0, 0); GoogleAuth.preload(); renderLanding(root, { onLogin: () => showAuth('login'), onRegister: () => showAuth('register') }); }
   showLanding();

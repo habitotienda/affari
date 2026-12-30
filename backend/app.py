@@ -149,7 +149,7 @@ def parse_images(raw):
 
 # ---------- Modelos ----------
 class RegisterIn(BaseModel):
-    name: str; business: str; business_type: str; email: str; password: str; phone: str
+    name: str; email: str; password: str; phone: str
 
 class LoginIn(BaseModel):
     identifier: str; password: str
@@ -186,23 +186,40 @@ class DesignIn(BaseModel):
     theme: dict; logo: Optional[str] = None  # logo: None = sin cambios, "" = quitar
 
 class StoreIn(BaseModel):
-    name: str; type: str; slug: str; reminder_tpl: str = ""
+    name: str; type: str; reminder_tpl: str = ""
+
+class CatalogIn(BaseModel):
+    name: str; type: str = "Otro"; slug: str = ""
+    product_ids: Optional[list[int]] = None      # None = todos los productos
 
 # ---------- Auth ----------
+def parse_ids(raw):
+    try:
+        return None if raw is None else [int(i) for i in json.loads(raw)]
+    except (ValueError, TypeError):
+        return None
+
+def user_catalogs(c, store_id, limit):
+    """Si bajó de plan, los catálogos que exceden el cupo quedan en pausa (se conservan los primeros)."""
+    rows = c.execute("SELECT id, name, type, slug, theme, logo, product_ids FROM catalogs WHERE store_id=? ORDER BY id", (store_id,)).fetchall()
+    return [{"id": r["id"], "name": r["name"], "type": r["type"], "slug": r["slug"], "logo": r["logo"], "product_ids": parse_ids(r["product_ids"]),
+             "theme": theme_view(parse_theme(r["theme"]), r["id"]), "paused": i >= limit} for i, r in enumerate(rows)]
+
 def load_user(c, uid, logo=False):
     """El logo (base64, hasta 300 KB) solo se trae cuando de verdad se devuelve al navegador: no en cada request autenticado."""
     u = c.execute(f"""SELECT u.id, u.name, u.email, u.phone, s.id AS store_id, s.name AS business, s.type AS business_type,
-                            s.slug, s.reminder_tpl, s.theme, s.hours, u.created_at, u.plan, u.plan_expires_at, u.trial_ends_at, u.sub_status, u.sub_next_charge, {"s.logo" if logo else "NULL"} AS logo, {"u.photo" if logo else "NULL"} AS photo FROM users u JOIN stores s ON s.user_id = u.id WHERE u.id = ?""", (uid,)).fetchone()
+                            s.reminder_tpl, s.hours, u.created_at, u.plan, u.plan_expires_at, u.trial_ends_at, u.sub_status, u.sub_next_charge, {"u.photo" if logo else "NULL"} AS photo FROM users u JOIN stores s ON s.user_id = u.id WHERE u.id = ?""", (uid,)).fetchone()
     if not u:
         return None
     u = dict(u); u["reminder_tpl"] = u["reminder_tpl"] or DEFAULT_TPL
     u["billing"] = billing.access(u)          # plan efectivo: VIP / pago / prueba / gratis
-    u["theme"] = parse_theme(u["theme"])
+    if logo:                                  # solo cuando el usuario viaja al navegador (temas y logos son pesados)
+        u["catalogs"] = user_catalogs(c, u["store_id"], u["billing"]["catalog_limit"])
     u["hours"] = hrs.parse_hours(u["hours"])
     return u
 
 def public_user(u):
-    return {**{k: u[k] for k in ("id", "name", "email", "phone", "business", "business_type", "slug", "reminder_tpl", "logo", "photo", "hours")}, "theme": theme_view(u["theme"], u["store_id"]), "billing": u["billing"]}
+    return {**{k: u[k] for k in ("id", "name", "email", "phone", "business", "business_type", "reminder_tpl", "photo", "hours", "catalogs")}, "billing": u["billing"]}
 
 _ucache, _ucache_lock, USER_TTL = {}, threading.Lock(), 20
 
@@ -245,8 +262,8 @@ async def paywall(request, call_next):
 
 @app.post("/api/register")
 def register(d: RegisterIn):
-    if not d.name.strip() or not d.business.strip():
-        raise HTTPException(400, "Completá tu nombre y el nombre del negocio.")
+    if not d.name.strip():
+        raise HTTPException(400, "Completá tu nombre.")
     if len(d.password) < 8:
         raise HTTPException(400, "La contraseña debe tener al menos 8 caracteres.")
     if "@" not in d.email:
@@ -259,8 +276,8 @@ def register(d: RegisterIn):
             raise HTTPException(409, "Ya existe una cuenta con ese email o teléfono.")
         uid = c.execute("INSERT INTO users(name,email,phone,password_hash,trial_ends_at) VALUES (?,?,?,?,?)",
                         (d.name.strip(), d.email.lower(), phone, auth.hash_password(d.password), billing.trial_end_str())).lastrowid
-        c.execute("INSERT INTO stores(user_id,name,type,slug) VALUES (?,?,?,?)",
-                  (uid, d.business.strip(), d.business_type, db.unique_slug(c, d.business)))
+        # El negocio toma nombre y rubro al crear el primer catálogo
+        c.execute("INSERT INTO stores(user_id,name,type,catalogs_ready) VALUES (?,?,?,1)", (uid, d.name.strip(), "Otro"))
         user = public_user(load_user(c, uid, logo=True))
     return {"token": auth.create_token(uid), "user": user}
 
@@ -321,24 +338,74 @@ def me(u=Depends(current_user)):
 
 @app.put("/api/store")
 def update_store(d: StoreIn, u=Depends(current_user)):
-    slug = d.slug.strip().lower()
     if not d.name.strip():
         raise HTTPException(400, "El negocio necesita un nombre.")
-    if not re.fullmatch(r"[a-z0-9-]{3,40}", slug):
-        raise HTTPException(400, "El enlace solo puede tener letras minúsculas, números y guiones (3 a 40).")
     with db.conn() as c:
-        if c.execute("SELECT 1 FROM stores WHERE slug=? AND id<>?", (slug, u["store_id"])).fetchone():
-            raise HTTPException(409, "Ese enlace ya está en uso. Probá con otro.")
-        c.execute("UPDATE stores SET name=?, type=?, slug=?, reminder_tpl=? WHERE id=?",
-                  (d.name.strip(), d.type, slug, d.reminder_tpl.strip() or None, u["store_id"]))
+        c.execute("UPDATE stores SET name=?, type=?, reminder_tpl=? WHERE id=?",
+                  (d.name.strip(), d.type, d.reminder_tpl.strip() or None, u["store_id"]))
         forget_user(u["id"])
         return public_user(load_user(c, u["id"], logo=True))
 
-@app.put("/api/store/design")
-def save_design(d: DesignIn, u=Depends(current_user)):
+# ---------- Catálogos ----------
+def catalog_fields(c, d, catalog_id=None):
+    """Valida nombre, rubro, enlace y productos elegidos. Sin enlace se genera uno a partir del nombre."""
+    name, slug = d.name.strip()[:80], d.slug.strip().lower()
+    if not name:
+        raise HTTPException(400, "Poné un nombre para el catálogo.")
+    if not slug:
+        slug = db.unique_slug(c, name, catalog_id)
+        slug = slug if len(slug) >= 3 else db.unique_slug(c, f"tienda {slug}", catalog_id)
+    if not re.fullmatch(r"[a-z0-9-]{3,40}", slug):
+        raise HTTPException(400, "El enlace solo puede tener letras minúsculas, números y guiones (3 a 40).")
+    if c.execute("SELECT 1 FROM catalogs WHERE slug=? AND id IS NOT ?", (slug, catalog_id)).fetchone():
+        raise HTTPException(409, "Ese enlace ya está en uso. Probá con otro.")
+    ids = None if d.product_ids is None else json.dumps(sorted(set(d.product_ids)))
+    return name, d.type.strip()[:40] or "Otro", slug, ids
+
+def own_catalog(c, u, cid):
+    r = c.execute("SELECT id, theme FROM catalogs WHERE id=? AND store_id=?", (cid, u["store_id"])).fetchone()
+    if not r:
+        raise HTTPException(404, "Ese catálogo no existe.")
+    return r
+
+def fresh_user(c, u):
+    forget_user(u["id"])
+    return public_user(load_user(c, u["id"], logo=True))
+
+@app.post("/api/catalogs")
+def create_catalog(d: CatalogIn, u=Depends(current_user)):
+    limit = u["billing"]["catalog_limit"]
     with db.conn() as c:
-        row = c.execute("SELECT theme FROM stores WHERE id=?", (u["store_id"],)).fetchone()
-    theme = clean_theme(d.theme, parse_theme(row["theme"] if row else None))
+        c.execute("UPDATE stores SET catalogs_ready=1 WHERE id=?", (u["store_id"],))   # bloquea la fila: dos pedidos a la vez no superan el cupo
+        n = c.execute("SELECT COUNT(*) FROM catalogs WHERE store_id=?", (u["store_id"],)).fetchone()[0]
+        if n >= limit:
+            raise HTTPException(402, f"Tu plan permite hasta {limit} catálogos.")
+        name, kind, slug, ids = catalog_fields(c, d)
+        c.execute("INSERT INTO catalogs(store_id,name,type,slug,product_ids) VALUES (?,?,?,?,?)", (u["store_id"], name, kind, slug, ids))
+        if n == 0:                                 # el primer catálogo le pone nombre y rubro al negocio, si todavía no los eligió
+            c.execute("UPDATE stores SET name=?, type=? WHERE id=? AND name=? AND type='Otro'", (name, kind, u["store_id"], u["name"]))
+        return fresh_user(c, u)
+
+@app.put("/api/catalogs/{cid}")
+def update_catalog(cid: int, d: CatalogIn, u=Depends(current_user)):
+    with db.conn() as c:
+        own_catalog(c, u, cid)
+        name, kind, slug, ids = catalog_fields(c, d, cid)
+        c.execute("UPDATE catalogs SET name=?, type=?, slug=?, product_ids=? WHERE id=?", (name, kind, slug, ids, cid))
+        return fresh_user(c, u)
+
+@app.delete("/api/catalogs/{cid}")
+def delete_catalog(cid: int, u=Depends(current_user)):
+    with db.conn() as c:
+        own_catalog(c, u, cid)
+        c.execute("DELETE FROM catalogs WHERE id=?", (cid,))
+        return fresh_user(c, u)
+
+@app.put("/api/catalogs/{cid}/design")
+def save_design(cid: int, d: DesignIn, u=Depends(current_user)):
+    with db.conn() as c:
+        row = own_catalog(c, u, cid)
+    theme = clean_theme(d.theme, parse_theme(row["theme"]))
     logo = d.logo
     if logo and not image_store.is_ours(logo) and (len(logo) > 300_000 or not IMG.match(logo)):
         raise HTTPException(400, "El logo debe ser una imagen PNG, JPG o WebP de hasta 300 KB.")
@@ -350,11 +417,10 @@ def save_design(d: DesignIn, u=Depends(current_user)):
         raise HTTPException(502, "No pudimos guardar las imágenes del catálogo. Probá de nuevo en un momento.")
     with db.conn() as c:
         if d.logo is None:
-            c.execute("UPDATE stores SET theme=? WHERE id=?", (theme, u["store_id"]))
+            c.execute("UPDATE catalogs SET theme=? WHERE id=?", (theme, cid))
         else:
-            c.execute("UPDATE stores SET theme=?, logo=? WHERE id=?", (theme, logo or None, u["store_id"]))
-        forget_user(u["id"])
-        return public_user(load_user(c, u["id"], logo=True))
+            c.execute("UPDATE catalogs SET theme=?, logo=? WHERE id=?", (theme, logo or None, cid))
+        return fresh_user(c, u)
 
 class HoursIn(BaseModel):
     hours: dict
@@ -917,8 +983,9 @@ def report_export(fmt: str, date_from: Optional[str] = Query(None, alias="from")
     return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 # ---------- Catálogo público (sin login) ----------
-def find_store(c, slug):
-    s = c.execute("SELECT s.id, s.name, s.type, s.theme, s.logo, s.hours, u.phone FROM stores s JOIN users u ON u.id = s.user_id WHERE s.slug=?", (slug,)).fetchone()
+def find_catalog(c, slug):
+    s = c.execute("""SELECT k.id, k.store_id, k.name, k.type, k.theme, k.logo, k.product_ids, s.hours, u.phone
+                       FROM catalogs k JOIN stores s ON s.id = k.store_id JOIN users u ON u.id = s.user_id WHERE k.slug=?""", (slug,)).fetchone()
     if not s:
         raise HTTPException(404, "Este catálogo no existe.")
     return s
@@ -926,12 +993,18 @@ def find_store(c, slug):
 @app.get("/api/public/{slug}")
 def public_catalog(slug: str):
     with db.conn() as c:
-        s = find_store(c, slug)
-        ob = billing.owner_access(c, s["id"])
-        if not ob or not billing.allows(ob, "catalog"):
-            raise HTTPException(404, "Este catálogo no está disponible por ahora.")      # dueño en plan gratis: el catálogo público se apaga
-        prods = c.execute(f"SELECT id,name,description,price,stock,category,img_n,img_v,{IMG_URLS_SQL} FROM products WHERE store_id=? AND active=1 ORDER BY name COLLATE NOCASE", (s["id"],)).fetchall()
-    _warm_store(s["id"])
+        s = find_catalog(c, slug)
+        sid = s["store_id"]
+        ob = billing.owner_access(c, sid)
+        rank = c.execute("SELECT COUNT(*) FROM catalogs WHERE store_id=? AND id<=?", (sid, s["id"])).fetchone()[0]
+        if not ob or not billing.allows(ob, "catalog") or rank > ob["catalog_limit"]:
+            raise HTTPException(404, "Este catálogo no está disponible por ahora.")      # plan gratis o fuera del cupo: se apaga
+        prods = c.execute(f"SELECT id,name,description,price,stock,category,img_n,img_v,{IMG_URLS_SQL} FROM products WHERE store_id=? AND active=1 ORDER BY name COLLATE NOCASE", (sid,)).fetchall()
+    ids = parse_ids(s["product_ids"])
+    if ids is not None:
+        chosen = set(ids)
+        prods = [p for p in prods if p["id"] in chosen]
+    _warm_store(sid)
     return {"server_now": int(time.time() * 1000),        # hora del servidor: el navegador corrige un reloj mal puesto al calcular «Abierto ahora»
             "store": {"name": s["name"], "type": s["type"], "phone": s["phone"], "logo": s["logo"], "hours": hrs.parse_hours(s["hours"]), "theme": theme_view(parse_theme(s["theme"]), s["id"])},
             "products": [clean_product({**{k: v for k, v in dict(p).items() if k not in ("img_n", "img_v", "img_urls")}, "images": product_images(p)}) for p in prods]}
@@ -940,7 +1013,7 @@ def public_catalog(slug: str):
 def store_media(sid: int, key: str, v: str = ""):
     """Fondo, portada o banner del catálogo como archivo (la URL lleva la versión: el navegador lo guarda 1 año)."""
     with db.conn() as c:
-        r = c.execute("SELECT theme FROM stores WHERE id=?", (sid,)).fetchone()
+        r = c.execute("SELECT theme FROM catalogs WHERE id=?", (sid,)).fetchone()
     th = parse_theme(r["theme"]) if r else {}
     if key in MEDIA_KEYS:
         data = th.get(key)
@@ -959,7 +1032,7 @@ def store_media(sid: int, key: str, v: str = ""):
 def public_qr(slug: str, request: Request):
     import segno
     with db.conn() as c:
-        find_store(c, slug)
+        find_catalog(c, slug)
     buf = io.BytesIO()
     segno.make(f"{str(request.base_url).rstrip('/')}/c/{slug}", error="m").save(buf, kind="svg", scale=8, border=2, dark="#0F172A", xmldecl=False)
     return Response(buf.getvalue(), media_type="image/svg+xml")

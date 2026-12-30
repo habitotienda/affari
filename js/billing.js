@@ -6,9 +6,9 @@ const Billing = (() => {
   const LABEL = { ai: 'el Asistente IA', catalog: 'el Catálogo digital', studio: 'el Estudio de Diseño', reports: 'las Estadísticas y reportes', reminders: 'los recordatorios por WhatsApp', advanced: 'esta sección' };
   const PLANS = [
     { id: 'pro', name: 'Pro', price: '$9.900', cta: 'Probar Pro', hot: true,
-      items: ['Productos ilimitados', 'Catálogo digital', 'Recordatorios por WhatsApp', 'Reportes avanzados', 'Asistente IA', 'Estudio de Diseño'] },
+      items: ['Productos ilimitados', '2 catálogos digitales', 'Recordatorios por WhatsApp', 'Reportes avanzados', 'Asistente IA', 'Estudio de Diseño'] },
     { id: 'negocio', name: 'Negocio', price: '$19.900', cta: 'Elegir Negocio',
-      items: ['Todo lo de Pro', 'Varios usuarios', 'Varias sucursales', 'Soporte prioritario'] }
+      items: ['Todo lo de Pro', 'Hasta 5 catálogos digitales', 'Varios usuarios', 'Varias sucursales', 'Soporte prioritario'] }
   ];
   const info = () => (state.user && state.user.billing) || { features: [], state: 'free' };
   const can = f => info().features.includes(f);
