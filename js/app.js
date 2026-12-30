@@ -114,12 +114,12 @@ function renderShell() {
   state.drawer = false; document.body.classList.remove('no-scroll');
   root.innerHTML = `<div class="app">
     <header class="topbar">
-      <div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>
+      <div class="sheet-head"><button type="button" class="grab" aria-label="Cerrar menú"></button><div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>
       <button type="button" class="avatar" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button>
     </header>
     <div class="scrim" id="scrim"></div>
     <aside class="sidebar" id="sidebar" aria-label="Menú principal">
-      <div class="brand">${LOGO_SVG}${WORDMARK_SVG}<button class="icon-btn drawer-close" id="menu-close" type="button" aria-label="Cerrar menú">${icon('close', 22)}</button></div>
+      <div class="brand">${LOGO_SVG}${WORDMARK_SVG}<button class="icon-btn drawer-close" id="menu-close" type="button" aria-label="Cerrar menú">${icon('close', 22)}</button></div></div><div class="sheet-body">
       <nav class="nav" aria-label="Principal">${NAV.map(([id, label, ic]) => navHead(id) +
         `<button data-view="${id}" class="${state.view === id ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic, 20)}<span>${label}</span></button>`).join('')}</nav>
       <div class="side-foot">
@@ -128,7 +128,7 @@ function renderShell() {
         <span class="cash-badge">Caja abierta</span>
         <div class="who"><button type="button" class="avatar" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button><div><strong>${esc(u.name.split(' ')[0])}</strong><small>${esc(u.business)}</small></div></div>
         <button class="btn" id="logout">${icon('logout')}Cerrar sesión</button>
-      </div>
+      </div></div>
     </aside>
     <main class="main" id="view"></main>
     <nav class="tabbar" aria-label="Accesos rápidos">${[['dashboard', 'Inicio', 'dashboard'], ['caja', 'Caja', 'cash'], ['', 'Vender', 'plus'], ['inventario', 'Stock', 'box'], ['', 'Más', 'menu']].map(([id, label, ic]) =>
@@ -146,9 +146,18 @@ function renderShell() {
   PWA.bindButton(); Billing.bindChip();
   root.querySelector('#menu-close').onclick = () => setDrawer(false);
   root.querySelector('#scrim').onclick = () => setDrawer(false);
-  const side = root.querySelector('#sidebar'); let y0 = null;      // deslizar la hoja hacia abajo la cierra
-  side.addEventListener('touchstart', e => { y0 = side.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-  side.addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) setDrawer(false); y0 = null; }, { passive: true });
+  // La hoja sigue al dedo: desde la cabecera siempre; desde el contenido, solo si está arriba de todo
+  const side = root.querySelector('#sidebar'), head = side.querySelector('.sheet-head'), body = side.querySelector('.sheet-body');
+  let y0 = null, dy = 0, fromHead = false;
+  side.querySelector('.grab').onclick = () => setDrawer(false);
+  side.addEventListener('touchstart', e => { fromHead = head.contains(e.target); dy = 0; y0 = innerWidth <= 900 && (fromHead || body.scrollTop <= 0) ? e.touches[0].clientY : null; }, { passive: true });
+  side.addEventListener('touchmove', e => {
+    if (y0 === null) return; dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { if (!fromHead) y0 = null; side.style.transform = ''; return; }
+    e.preventDefault(); side.style.transition = 'none'; side.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const end = () => { side.style.transition = side.style.transform = ''; if (y0 !== null && dy > 80) setDrawer(false); y0 = null; };
+  side.addEventListener('touchend', end); side.addEventListener('touchcancel', end);
 }
 function go(view, fromRoute) {
   /* Con el cajón abierto su entrada del historial se REEMPLAZA por la de la sección (así «atrás» no vuelve a un cajón fantasma) */

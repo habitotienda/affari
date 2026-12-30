@@ -157,6 +157,7 @@ falta implementar `request_cae()` en `backend/afip.py` (WSAA + WSFE) con el cert
 - **Estado de acceso** (`backend/billing.py`): VIP (`ADMIN_VIP_EMAILS`) → plan Negocio permanente · pago vigente (`users.plan` + `plan_expires_at`) · prueba de 7 días (`trial_ends_at`, todo desbloqueado) · gratis (caja, fiados, 50 productos).
 - **Bloqueo**: el servidor responde `402` en las rutas de `GATES` (IA, reportes, diseño del catálogo, flujo de caja, proveedores, deudas, comprobantes), apaga el catálogo público de quien está en plan gratis y limita a 50 productos. El navegador (`js/billing.js`) muestra el panel/modal de planes al recibir ese 402.
 - **Pagos**: `POST /api/billing/checkout` crea la preferencia (Checkout Pro) y devuelve `init_point`; `POST /api/billing/webhook` consulta el pago a Mercado Pago y, si está aprobado, pone `plan` y suma 30 días. En Mercado Pago > Tus integraciones > Webhooks cargá `https://TU-DOMINIO/api/billing/webhook` (evento *Pagos*).
+- **30 días extra con tarjeta**: al terminar la prueba aparece la oferta. `POST /api/billing/subscribe` crea una suscripción (`/preapproval`) cuyo primer cobro es a los `CARD_TRIAL_DAYS` (30) días; luego débito mensual del plan Pro. Se cancela desde el botón del plan. En Webhooks activá también *Planes y suscripciones*. Columnas nuevas: `sub_id`, `sub_status`, `sub_next_charge`.
 - Variables nuevas en `.env.example`. SQL para Supabase: `backend/supabase_billing.sql`.
 
 ## Despliegue en Render (gratis) + keep-alive

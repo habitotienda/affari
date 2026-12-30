@@ -158,6 +158,7 @@ MIGRATIONS = [
     ("sales", "product_id", "INTEGER"), ("sales", "product_name", "TEXT"), ("sales", "qty", "INTEGER NOT NULL DEFAULT 0"),
     # Planes y cobros
     ("users", "plan", "TEXT NOT NULL DEFAULT 'free'"), ("users", "plan_expires_at", "TEXT"), ("users", "trial_ends_at", "TEXT"),
+    ("users", "sub_id", "TEXT"), ("users", "sub_status", "TEXT"), ("users", "sub_next_charge", "TEXT"),
     # Parte 5
     ("clients", "email", "TEXT"), ("clients", "cuit", "TEXT"), ("clients", "address", "TEXT"), ("clients", "notes", "TEXT"),
     ("stores", "fiscal", "TEXT"),

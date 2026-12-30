@@ -13,6 +13,21 @@
 
   /* ------------------------------------------------------------ catálogo */
   const TEMPLATES = [
+    { id: 'dosxuno', name: '2x1', build: (W, H, u) => ({ bg: { type: 'solid', color: '#FFD23F' }, objects: [
+      T('LLEVÁ DOS, PAGÁ UNO', { left: W / 2, top: H * .2, fontSize: 80 * u, fill: '#1B1B1B', width: W * .85 }),
+      T('2x1', { left: W / 2, top: H * .5, fontSize: 420 * u, fill: '#C8102E', width: W * .9 }),
+      T('En productos seleccionados', { left: W / 2, top: H * .82, fontSize: 52 * u, fontWeight: 600, fill: '#1B1B1B', width: W * .85 }),
+    ] }) },
+    { id: 'liquida', name: 'Liquidación', build: (W, H, u) => ({ bg: { type: 'solid', color: '#B3122F' }, objects: [
+      T('LIQUIDACIÓN', { left: W / 2, top: H * .2, fontSize: 80 * u, fill: '#FFFFFF', width: W * .85 }),
+      T('-50%', { left: W / 2, top: H * .5, fontSize: 340 * u, fill: '#FFE45C', width: W * .9 }),
+      T('Hasta agotar stock', { left: W / 2, top: H * .82, fontSize: 52 * u, fontWeight: 600, fill: '#FFFFFF', width: W * .85 }),
+    ] }) },
+    { id: 'horario', name: 'Horarios', build: (W, H, u) => ({ bg: { type: 'solid', color: '#0B2A20' }, objects: [
+      T('NUESTROS HORARIOS', { left: W / 2, top: H * .2, fontSize: 80 * u, fill: '#FFFFFF', width: W * .85 }),
+      T('9 a 20', { left: W / 2, top: H * .5, fontSize: 260 * u, fill: '#8AF0C2', width: W * .9 }),
+      T('Lunes a sábado', { left: W / 2, top: H * .82, fontSize: 52 * u, fontWeight: 600, fill: '#FFFFFF', width: W * .85 }),
+    ] }) },
     { id: 'oferta', name: 'Oferta del día', build: (W, H, u) => ({
       bg: { type: 'solid', color: '#0F172A' },
       objects: [

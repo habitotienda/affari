@@ -362,6 +362,18 @@
 
     function bindCanvasEvents() {
       const fc = S.fc;
+      const quick = el('<div class="st-quick" hidden><button data-q="dup">Duplicar</button><button data-q="center">Centrar</button><button data-q="front">Al frente</button><button data-q="del">Borrar</button></div>');
+      root.append(quick);
+      const showQuick = () => { quick.hidden = !fc.getActiveObject(); };
+      ['selection:created', 'selection:updated', 'selection:cleared', 'object:removed'].forEach(ev => fc.on(ev, showQuick));
+      quick.onclick = (e) => {
+        const q = e.target.dataset.q, o = fc.getActiveObject(); if (!q || !o) return;
+        if (q === 'del') { fc.getActiveObjects().forEach(x => fc.remove(x)); fc.discardActiveObject(); }
+        else if (o.type === 'activeSelection') return api.toast('Elegí un solo elemento');
+        else if (q === 'dup') o.clone(c => { c.set({ left: o.left + 30, top: o.top + 30, name: o.name }); api.add(c); });
+        else { if (q === 'front') fc.bringToFront(o); else { fc.centerObjectH(o); o.setCoords(); } fc.fire('object:modified', { target: o }); renderSide(); }
+        fc.requestRenderAll(); showQuick();
+      };
       ['object:added', 'object:removed', 'object:modified', 'object:moving', 'object:scaling', 'object:rotating', 'text:changed',
         'selection:created', 'selection:updated', 'selection:cleared'].forEach(ev => fc.on(ev, () => { renderSide(); api.emit(ev); }));
     }

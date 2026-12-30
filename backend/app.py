@@ -192,7 +192,7 @@ class StoreIn(BaseModel):
 def load_user(c, uid, logo=False):
     """El logo (base64, hasta 300 KB) solo se trae cuando de verdad se devuelve al navegador: no en cada request autenticado."""
     u = c.execute(f"""SELECT u.id, u.name, u.email, u.phone, s.id AS store_id, s.name AS business, s.type AS business_type,
-                            s.slug, s.reminder_tpl, s.theme, s.hours, u.created_at, u.plan, u.plan_expires_at, u.trial_ends_at, {"s.logo" if logo else "NULL"} AS logo, {"u.photo" if logo else "NULL"} AS photo FROM users u JOIN stores s ON s.user_id = u.id WHERE u.id = ?""", (uid,)).fetchone()
+                            s.slug, s.reminder_tpl, s.theme, s.hours, u.created_at, u.plan, u.plan_expires_at, u.trial_ends_at, u.sub_status, u.sub_next_charge, {"s.logo" if logo else "NULL"} AS logo, {"u.photo" if logo else "NULL"} AS photo FROM users u JOIN stores s ON s.user_id = u.id WHERE u.id = ?""", (uid,)).fetchone()
     if not u:
         return None
     u = dict(u); u["reminder_tpl"] = u["reminder_tpl"] or DEFAULT_TPL

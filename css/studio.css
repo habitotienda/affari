@@ -310,3 +310,9 @@
 .studio[data-mode="mobile"] .st-modal-body{grid-template-columns:1fr;gap:12px}
 .studio[data-mode="mobile"] .st-prev{height:30vh;min-height:140px}
 .studio[data-mode="mobile"] .st-modal-foot .st-btn{flex:1}
+
+/* Estudio con los colores de Affari y acciones rápidas */
+.studio{--st-bg:#08231B;--st-panel:#0F3328;--st-panel-2:#17463A;--st-line:#2A5C4C;--st-muted:#9DBBAF;--st-accent:#8AF0C2;--st-accent-ink:#0B2A20;--st-accent-soft:rgba(138,240,194,.15);--st-r:10px;--st-r-sm:8px}
+.studio .st-stage{background:#08231B}
+.st-quick{position:absolute;z-index:6;top:calc(var(--st-top-h) + 8px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:12px;background:var(--st-panel);border:1px solid var(--st-line);white-space:nowrap}
+.st-quick button{min-height:40px;padding:0 10px;border:0;background:none;font-weight:700}

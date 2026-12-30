@@ -2,6 +2,9 @@
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan            TEXT NOT NULL DEFAULT 'free';   -- 'free' | 'pro' | 'negocio'
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at TEXT;                           -- 'AAAA-MM-DD HH:MM:SS' (hora de Argentina)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS trial_ends_at   TEXT;                           -- fin de la prueba de 7 días
+ALTER TABLE users ADD COLUMN IF NOT EXISTS sub_id          TEXT;                           -- suscripción de Mercado Pago
+ALTER TABLE users ADD COLUMN IF NOT EXISTS sub_status      TEXT;                           -- pending | authorized | paused | cancelled
+ALTER TABLE users ADD COLUMN IF NOT EXISTS sub_next_charge TEXT;                           -- fecha del próximo débito
 
 CREATE TABLE IF NOT EXISTS payments (
   id            SERIAL PRIMARY KEY,

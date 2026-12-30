@@ -23,7 +23,46 @@ const Billing = (() => {
     catch (e) { toast(e.message); busy = false; if (btn) btn.disabled = false; }
   }
 
+  const money = n => '$' + Number(n).toLocaleString('es-AR');
+  async function goSubscribe(btn, form) {
+    if (busy) return; busy = true; btn.disabled = true;
+    try { const r = await api('/billing/subscribe', { method: 'POST' }); location.href = r.init_point; }
+    catch (e) { const m = form.querySelector('[data-err]'); m.textContent = e.message; m.classList.remove('hidden'); busy = false; btn.disabled = false; }
+  }
+
+  // Menú al terminar los 7 días: 30 días más conectando la tarjeta, con aviso claro del débito automático
+  function showOffer() {
+    const b = info(), n = b.card_trial_days, price = money(b.prices.pro);
+    const date = new Date(Date.now() + n * 864e5).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const { form, close } = openModal({ title: `Sumá ${n} días más de Pro`, hideSubmit: true, html: `
+      <p>Tu prueba de 7 días terminó. Conectá tu tarjeta en Mercado Pago y seguí con todo desbloqueado ${n} días más, sin pagar hoy.</p>
+      <p class="plan-why">Se cobrará automáticamente: si no cancelás la suscripción antes del ${date}, ese día se debitan ${price} y se repite cada mes hasta que la canceles.</p>
+      <p class="hint">Podés cancelar cuando quieras tocando el botón de tu plan en el menú. Conservás los ${n} días.</p>
+      <label class="offer-ok"><input type="checkbox" data-ok> Entiendo que se me cobrarán ${price} por mes si no cancelo antes del ${date}.</label>
+      <button type="button" class="btn btn-primary btn-block" data-go disabled>Conectar tarjeta</button>
+      <button type="button" class="btn btn-block" data-later>Seguir con el plan gratis</button>` });
+    const go = form.querySelector('[data-go]');
+    form.querySelector('[data-ok]').onchange = e => { go.disabled = !e.target.checked; };
+    go.onclick = () => goSubscribe(go, form);
+    form.querySelector('[data-later]').onclick = close;
+  }
+
+  function showSubscription() {
+    const s = info().subscription, when = dmy(s.next_charge);
+    const { form, close } = openModal({ title: 'Tu suscripción', hideSubmit: true, html: `
+      <p>Plan Pro, ${money(s.price)} por mes con débito automático.${s.status === 'paused' ? ' Está pausada.' : when ? ` Próximo cobro: ${when}.` : ''}</p>
+      <button type="button" class="btn btn-block" data-cancel>Cancelar suscripción</button>` });
+    const btn = form.querySelector('[data-cancel]'); let sure = false;
+    btn.onclick = async () => {
+      if (!sure) { sure = true; btn.textContent = 'Tocá otra vez para confirmar'; return; }
+      btn.disabled = true;
+      try { await api('/billing/subscription/cancel', { method: 'POST' }); close(); toast('Suscripción cancelada. No se te va a cobrar más.'); await reload(); }
+      catch (e) { const m = form.querySelector('[data-err]'); m.textContent = e.message; m.classList.remove('hidden'); btn.disabled = false; }
+    };
+  }
+
   function showUpgrade({ feature, message } = {}) {
+    if (info().offer) return showOffer();
     const b = info(), expired = b.state === 'free' && new Date((b.trial_ends_at || '').replace(' ', 'T')) < new Date();
     const why = message || (feature ? `Para usar ${LABEL[feature] || 'esta función'} necesitás un plan Pro o Negocio.` : '');
     const { form } = openModal({ title: 'Elegí tu plan', wide: true, hideSubmit: true, html: `
@@ -50,15 +89,29 @@ const Billing = (() => {
   function chipHtml() {
     const b = info(), label = { vip: 'Acceso VIP · de por vida', trial: `Prueba Pro · ${days(b.days_left || 0)}`,
       paid: `Plan ${b.plan === 'negocio' ? 'Negocio' : 'Pro'} · hasta ${dmy(b.until)}`, free: 'Plan Gratis · Mejorar' }[b.state] || 'Plan Gratis · Mejorar';
-    return `<button class="plan-chip ${b.state}" id="plan-chip" type="button">${esc(label)}</button>`;
+    const s = b.subscription, active = s && (s.status === 'authorized' || s.status === 'paused');
+    const text = active ? (s.status === 'paused' ? 'Suscripción pausada' : `Pro · se cobra el ${dmy(s.next_charge)}`) : label;
+    return `<button class="plan-chip ${b.state}" id="plan-chip" type="button">${esc(text)}</button>`;
   }
-  function bindChip() { const c = document.getElementById('plan-chip'); if (c) c.onclick = () => info().state === 'vip' ? toast('Tu cuenta tiene acceso total de por vida') : showUpgrade(); }
+  function bindChip() { const c = document.getElementById('plan-chip'); if (c) c.onclick = () => {
+    const b = info(), s = b.subscription;
+    if (b.state === 'vip') toast('Tu cuenta tiene acceso total de por vida');
+    else if (s && (s.status === 'authorized' || s.status === 'paused')) showSubscription();
+    else showUpgrade();
+  }; }
 
   async function reload() { state.user = JSON.parse(await httpRequest('/me')); renderShell(); renderView(); }
 
   // Después de iniciar sesión: vuelta desde Mercado Pago (?pago=…) o plan elegido en la landing
   async function afterLogin() {
-    const pago = new URLSearchParams(location.search).get('pago');
+    const q = new URLSearchParams(location.search), pago = q.get('pago');
+    if (q.get('suscripcion')) {
+      history.replaceState(null, '', location.pathname + location.hash);
+      try { const r = await api('/billing/subscription/sync', { method: 'POST' }); await reload();
+        toast(r.status === 'authorized' ? '¡Listo! Tenés 30 días más de Pro.' : 'Todavía no se confirmó la tarjeta.'); }
+      catch (e) { toast(e.message); }
+      return;
+    }
     if (pago) {
       history.replaceState(null, '', location.pathname + location.hash);
       if (pago === 'ok') {
@@ -70,6 +123,7 @@ const Billing = (() => {
     }
     let plan = null; try { plan = sessionStorage.getItem('affariPlan'); sessionStorage.removeItem('affariPlan'); } catch {}
     if (plan && info().state !== 'vip') checkout(plan);
+    else if (info().offer) showOffer();
   }
 
   // Recordatorios por WhatsApp (wa.me con texto y el atajo del panel): bloqueados sin plan

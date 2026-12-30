@@ -302,7 +302,11 @@ td{padding:14px 20px}
 
   /* Menú «Más»: teclas parejas y pie compacto, entra todo sin deslizar */
   .sidebar{padding-top:8px}
-  .sidebar::before{content:"";flex:none;width:40px;height:4px;margin:0 auto 6px;background:rgba(255,255,255,.3)}
+  .sidebar{overflow:hidden;animation:none}
+  .sheet-head{flex:none;touch-action:none}
+  .grab{display:block;width:100%;height:22px;border:0;background:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)) center/44px 5px no-repeat}
+  .sheet-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .sidebar .nav{overflow:visible}
   .sidebar .brand{padding-bottom:8px}
   .sidebar .nav{grid-auto-rows:68px;gap:8px}
   .sidebar .nav button{min-height:0;gap:5px;font-size:12px;line-height:1.2}
@@ -310,6 +314,7 @@ td{padding:14px 20px}
   .side-foot>*{margin:0}
   .side-foot #install-app{grid-column:1/-1}
   .side-foot .cash-badge{grid-column:2}
+  .side-foot .plan-chip,.side-foot .cash-badge{height:42px;margin:0;justify-content:center;border-radius:6px;font-size:12.5px}
   .side-foot .who{grid-column:1;min-width:0;padding:0}
   .side-foot #logout{grid-column:2;width:auto;padding:0 12px}
   .side-foot .btn{box-shadow:none}
@@ -358,3 +363,5 @@ td{padding:14px 20px}
   #view[data-page=dashboard] .shortcuts+*{display:flex;flex-direction:column;align-items:stretch;gap:14px}
   #view[data-page=dashboard] .shortcuts+*>:nth-child(2){order:-1}
 }
+
+@media(min-width:901px){.grab{display:none}.sheet-body{display:contents}}
