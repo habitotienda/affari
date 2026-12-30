@@ -1,14 +1,15 @@
 /* Dejar presionado un producto lo selecciona: eliminar (1 o más) o armar un combo (2 o más). */
-function productSelect(rows, products) {
+function productSelect(rows, products, combos = true) {
   document.querySelector('.selbar')?.remove();
   const sel = new Set(), bar = document.createElement('div');
   bar.className = 'selbar';
   bar.innerHTML = '<strong data-n></strong><button class="btn btn-sm btn-danger" data-a="del">Eliminar</button><button class="btn btn-sm btn-primary" data-a="combo">Hacer combo</button><button class="btn btn-sm" data-a="x">Cancelar</button>';
+  if (!combos) bar.querySelector('[data-a=combo]').remove();
   const paint = () => {
     rows.forEach(r => r.classList.toggle('picked', sel.has(+r.dataset.row)));
     if (!sel.size) return bar.remove();
     bar.querySelector('[data-n]').textContent = sel.size === 1 ? '1 seleccionado' : sel.size + ' seleccionados';
-    bar.querySelector('[data-a=combo]').disabled = sel.size < 2;
+    const cb = bar.querySelector('[data-a=combo]'); if (cb) cb.disabled = sel.size < 2;
     if (!bar.isConnected) document.body.appendChild(bar);
   };
   const toggle = id => { sel.has(id) ? sel.delete(id) : sel.add(id); paint(); };
@@ -36,7 +37,8 @@ function productSelect(rows, products) {
     const a = e.target.dataset.a, list = products.filter(p => sel.has(p.id));
     if (a === 'x') return clear();
     if (a === 'del') {
-      if (!confirm(`¿Eliminar ${list.length === 1 ? `"${list[0].name}"` : list.length + ' productos'}?`)) return;
+      const hit = products.filter(c => c.combo && !sel.has(c.id) && JSON.parse(c.combo).some(i => sel.has(i))).map(c => c.name);
+      if (!confirm(`¿Eliminar ${list.length === 1 ? `"${list[0].name}"` : list.length + ' productos'}?` + (hit.length ? `\n\nQuedarán agotados estos combos: ${hit.join(', ')}` : ''))) return;
       try { for (const p of list) await api(`/products/${p.id}`, { method: 'DELETE' }); toast('Eliminado'); }
       catch (err) { toast(err.message); }
       clear(); refresh();

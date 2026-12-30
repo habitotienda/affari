@@ -628,8 +628,8 @@ def check_product(d: ProductIn):
     if d.promo_price:
         if not 0 < d.promo_price < d.price:
             raise HTTPException(400, "El precio de promo tiene que ser menor al precio normal.")
-        if not re.match(r"^\d{4}-\d{2}-\d{2}$", d.promo_end or ""):
-            raise HTTPException(400, "Elegí hasta qué día dura la promo.")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$", d.promo_end or ""):
+            raise HTTPException(400, "Elegí hasta qué día y hora dura la promo.")
     if len(d.images) > 5:
         raise HTTPException(400, "Cada producto admite hasta 5 imágenes.")
     if any(not IMG_URL.match(i) and not image_store.is_ours(i) and (len(i) > 450_000 or not IMG.match(i)) for i in d.images):

@@ -80,8 +80,8 @@
     try { [products, clients] = await Promise.all([api('/products'), api('/clients')]); } catch (e) { return toast(e.message); }
     const rows = [];
     products.filter(p => p.active).forEach(p => {                           // los presupuestos no dependen del stock
-      if (p.variants && p.variants.length) p.variants.forEach(v => rows.push({ key: `${p.id}:${v.id}`, pid: p.id, name: `${p.name} · ${v.name}`, price: v.price || p.price, img: p.images && p.images[0] }));
-      else rows.push({ key: `${p.id}:0`, pid: p.id, name: p.name, price: p.price, img: p.images && p.images[0] });
+      if (p.variants && p.variants.length) p.variants.forEach(v => rows.push({ key: `${p.id}:${v.id}`, pid: p.id, name: `${p.name} · ${v.name}`, price: v.price || (p.promo_on ? p.promo_price : p.price), img: p.images && p.images[0] }));
+      else rows.push({ key: `${p.id}:0`, pid: p.id, name: p.name, price: p.promo_on ? p.promo_price : p.price, img: p.images && p.images[0] });
     });
     let seq = 0;
     const S = { step: 1, q: '', cart: new Map(), dtype: '%', dval: 0, client: null, days: 7, note: '', quote: null, busy: false };

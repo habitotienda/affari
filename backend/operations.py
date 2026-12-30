@@ -67,9 +67,12 @@ def sync_variant_stock(c, pid):
         c.execute("UPDATE products SET stock=(SELECT COALESCE(SUM(stock),0) FROM product_variants WHERE product_id=?) WHERE id=?", (pid, pid))
 
 def promo_on(p):
-    """Promo vigente hasta el final del día de promo_end (hora de Argentina)."""
-    today = (datetime.now(timezone.utc) - timedelta(hours=3)).date().isoformat()
-    return 0 < (p.get("promo_price") or 0) < p["price"] and (p.get("promo_end") or "") >= today
+    """Promo vigente hasta la fecha y hora de promo_end (hora de Argentina). Sin hora: hasta las 23:59."""
+    now = (datetime.now(timezone.utc) - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")
+    end = p.get("promo_end") or ""
+    if len(end) == 10:
+        end += "T23:59"
+    return 0 < (p.get("promo_price") or 0) < p["price"] and end > now
 
 def combo_ids(p):
     return json.loads(p["combo"]) if p.get("combo") else []

@@ -2,15 +2,16 @@
    mountStore(el, { store, products, slug }) -> { update({ store, products }) } */
 /* Aplica las promos vigentes: price pasa a ser el de promo y oldPrice el normal */
 function sfPromos(list) {
-  const today = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
-  return list.map(p => p.promo_price > 0 && p.promo_price < p.price && p.promo_end >= today ? { ...p, price: p.promo_price, oldPrice: p.price } : p);
+  const now = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 16);
+  return list.map(p => p.promo_price > 0 && p.promo_price < p.price && (p.promo_end.length === 10 ? p.promo_end + 'T23:59' : p.promo_end) > now ? { ...p, price: p.promo_price, oldPrice: p.price } : p);
 }
 const sfPrice = p => `<span class="sf-price">${p.oldPrice ? `<s class="sf-old">${sfArs(p.oldPrice)}</s> ` : ''}${sfArs(p.price)}</span>`;
-const sfUntil = p => p.oldPrice ? `<span class="sf-until">Hasta ${p.promo_end.slice(8)}/${p.promo_end.slice(5, 7)}</span>` : '';
+const sfWhen = e => `${e.slice(8, 10)}/${e.slice(5, 7)} ${e.slice(11, 16) || '23:59'} hs`;
+const sfUntil = p => p.oldPrice ? `<span class="sf-until">Hasta ${sfWhen(p.promo_end)}</span>` : '';
 
 function mountStore(el, init) {
   let stopPromos = () => {}, paused = false;   // paused se ajusta más abajo: en celulares modestos el fondo animado arranca pausado
-  let store = init.store, products = sfPromos(init.products || []), cat = '', flt = { sort: '', min: '', max: '', stock: false }, lb = null, opener = null, drawer = false, formOpen = false, detail = null;
+  let store = init.store, raw = init.products || [], products = sfPromos(raw), cat = '', flt = { sort: '', min: '', max: '', stock: false }, lb = null, opener = null, drawer = false, formOpen = false, detail = null;
   const info = { name: '', phone: '', delivery: '', address: '', note: '' };   // delivery: '' (sin elegir) | 'retiro' | 'envio'
   const byId = id => products.find(p => p.id === id);
   const cart = sfCart(init.slug ? 'affari:cart:' + init.slug : null, byId);
@@ -334,5 +335,11 @@ function mountStore(el, init) {
   ['touchstart', 'pointerover', 'focusin'].forEach(ev => el.addEventListener(ev, warm, { passive: true }));
   drawAll(); hoursTimer = setInterval(tickHours, 30000);
 
-  return { update(next) { if (next.store) store = next.store; if (next.products) products = sfPromos(next.products); drawAll(); } };
+  const key = list => list.map(p => (p.oldPrice ? p.id : '')).join();
+  const tick = setInterval(() => {              // la promo vence sola, sin recargar la página
+    if (!el.isConnected) return clearInterval(tick);
+    const next = sfPromos(raw);
+    if (key(next) !== key(products)) { products = next; drawAll(); }
+  }, 20000);
+  return { update(next) { if (next.store) store = next.store; if (next.products) { raw = next.products; products = sfPromos(raw); } drawAll(); } };
 }
