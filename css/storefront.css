@@ -457,3 +457,14 @@
 .sf-gal{position:relative}
 .sf-until{position:absolute;top:8px;left:8px;z-index:3;padding:3px 8px;border-radius:8px;background:#dc2626;color:#fff;font-size:12px;font-weight:700;pointer-events:none}
 .sf-old{font-size:.68em;font-weight:500;opacity:.6;text-decoration:line-through}
+
+.sf-stars{background:linear-gradient(90deg,#f59e0b var(--v),#cbd5e1 var(--v));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:1px}
+.sf-rate{font-size:13px}
+.sf-reviews{margin-top:16px;display:grid;gap:12px}
+.sf-rev{display:flex;gap:10px}.sf-rev p{margin:2px 0;overflow-wrap:anywhere}
+.sf-rev img,.sf-ava{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover}
+.sf-ava{display:grid;place-items:center;background:#e2e8f0;color:#0f172a;font-weight:700}
+.sf-reviews form{display:grid;gap:8px;margin:6px 0}
+.sf-reviews input,.sf-reviews textarea,.sf-reviews button{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #cbd5e1;width:100%;box-sizing:border-box}
+.sf-reviews button{background:#0f172a;color:#fff;font-weight:700}
+.sf-photo{font-size:13px}

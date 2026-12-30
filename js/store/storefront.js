@@ -63,7 +63,7 @@ function mountStore(el, init) {
     return `<article data-id="${p.id}" class="sf-card${out ? ' out' : ''}"><div class="sf-gal">${sfUntil(p)}${sfGallery(p, sfGridW(viewMode() === '1'))}
       ${out ? '<span class="sf-flag out">Agotado</span>' : p.stock <= 3 ? '<span class="sf-flag">Últimas unidades</span>' : ''}</div>
       <div class="sf-info"><h3><button type="button" class="sf-open">${sfEsc(p.name)}</button></h3>${p.description ? `<p>${sfEsc(p.description)}</p>` : ''}
-      <div class="sf-row">${sfPrice(p)}${out ? '' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div></div></article>`;
+      ${sfRating(p)}<div class="sf-row">${sfPrice(p)}${out ? '' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div></div></article>`;
   };
 
   /* Badges de la cabecera. Con horarios activados: «Abierto ahora / Cierra pronto / Cerrado» calculado al momento + horario semanal desplegable.
@@ -220,10 +220,11 @@ function mountStore(el, init) {
         <div class="sf-dbody">${img ? `<img class="sf-dimg" src="${sfEsc(sfThumb(img, 640))}" data-full="${sfEsc(sfFull(img))}" alt="${sfEsc(p.name)}" data-dz="0">` : ''}
           ${rest.length ? `<div class="sf-dmore">${rest.map((s, k) => `<img src="${sfEsc(sfThumb(s, 640))}" alt="${sfEsc(p.name)} (foto ${k + 2} de ${rest.length + 1})" decoding="async" data-dz="${k + 1}">`).join('')}</div>` : ''}
           <div class="sf-row">${sfPrice(p)}${out ? '<span class="sf-stock">Agotado</span>' : `<span class="sf-stock">Stock ${p.stock}</span>`}</div>
-          <p class="sf-dtext">${sfEsc(p.description || '')}</p></div>
+          <p class="sf-dtext">${sfEsc(p.description || '')}</p><div class="sf-reviews" data-reviews></div></div>
         <footer class="sf-dfoot"><div data-step="${p.id}">${stepHTML(p)}</div></footer></section>`);
     if (!embedded) { document.body.style.overflow = 'hidden'; try { history.pushState({ sfd: 1 }, ''); } catch { detail.pushed = false; } }
     layer.querySelector('.sf-detail .sf-x').focus();
+    sfReviews(layer.querySelector('.sf-detail [data-reviews]'), p, embedded);
     /* Foto completa: solo ahora que el visitante abrió el producto. Se ve primero la miniatura (ya en caché) y se cambia cuando la grande terminó de bajar. */
     const main = layer.querySelector('.sf-detail .sf-dimg[data-full]');
     if (main) { const big = new Image(); big.onload = () => { if (main.isConnected) main.src = big.src; }; big.src = main.dataset.full; }

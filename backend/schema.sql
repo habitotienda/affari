@@ -195,3 +195,14 @@ CREATE TABLE IF NOT EXISTS quotes (
   UNIQUE(store_id, number)
 );
 CREATE INDEX IF NOT EXISTS idx_quotes_store ON quotes(store_id, id);
+
+-- Opiniones del catálogo: una por cuenta y producto.
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars REAL NOT NULL,
+  comment TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(product_id, user_id)
+);

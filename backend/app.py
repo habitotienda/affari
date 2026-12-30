@@ -1029,6 +1029,9 @@ def public_catalog(slug: str):
             raise HTTPException(404, "Este catálogo no está disponible por ahora.")      # plan gratis o fuera del cupo: se apaga
         prods = c.execute(f"SELECT id,name,description,price,stock,category,promo_price,promo_end,combo,img_n,img_v,{IMG_URLS_SQL} FROM products WHERE store_id=? AND active=1 ORDER BY name COLLATE NOCASE", (sid,)).fetchall()
         prods = ops.apply_combos(c, sid, [dict(p) for p in prods])
+        rated = {r[0]: (r[1], r[2]) for r in c.execute("SELECT r.product_id, AVG(r.stars), COUNT(*) FROM reviews r JOIN products p ON p.id=r.product_id WHERE p.store_id=? GROUP BY r.product_id", (sid,)).fetchall()}
+        for p in prods:
+            p["rating"], p["reviews"] = rated.get(p["id"], (0, 0))
     _warm_store(sid)
     return {"server_now": int(time.time() * 1000),        # hora del servidor: el navegador corrige un reloj mal puesto al calcular «Abierto ahora»
             "store": {"name": s["name"], "type": s["type"], "phone": s["phone"], "logo": s["logo"], "hours": hrs.parse_hours(s["hours"]), "theme": theme_view(parse_theme(s["theme"]), s["id"])},
@@ -1062,6 +1065,8 @@ def public_qr(slug: str, request: Request):
     segno.make(f"{str(request.base_url).rstrip('/')}/c/{slug}", error="m").save(buf, kind="svg", scale=8, border=2, dark="#0F172A", xmldecl=False)
     return Response(buf.getvalue(), media_type="image/svg+xml")
 
+import product_reviews
+app.include_router(product_reviews.make_router(current_user))   # estrellas y comentarios
 app.include_router(google_auth.make_router(load_user, public_user))   # inicio de sesión con Google + /api/config
 app.include_router(ops.make_router(current_user))     # parte 5: variantes, proveedores, deudas, caja, comprobantes
 app.include_router(balance.make_router(current_user))   # Balance mensual (ingresos, egresos, ganancia, medios de pago)
