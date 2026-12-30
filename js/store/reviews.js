@@ -4,7 +4,7 @@ const sfStarRow = `<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.4 6 .8-4.4 4.
 const sfStars = n => `<span class="sf-stars" aria-hidden="true">${sfStarRow}<span style="width:${n * 20}%">${sfStarRow}</span></span>`;
 const sfRating = p => p.reviews ? `<div class="sf-rate">${sfStars(p.rating)} ${(+p.rating).toFixed(1)} (${p.reviews})</div>` : '';
 
-async function sfReviews(box, p, preview) {
+async function sfReviews(box, p, preview, posted) {
   const req = async (url, body) => {
     let token = null; try { token = localStorage.getItem('affari_token'); } catch {}
     const r = await fetch('/api' + url, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
@@ -16,6 +16,7 @@ async function sfReviews(box, p, preview) {
   if (preview) { box.innerHTML = ''; return; }
   let list = [], logged = false, mine = {};
   try { list = await req('/reviews/' + p.id); } catch { return; }
+  if (posted) box.dispatchEvent(new CustomEvent('sf-rated', { bubbles: true, detail: { id: p.id, reviews: list.length, rating: list.reduce((t, r) => t + r.stars, 0) / list.length } }));
   try { logged = !!localStorage.getItem('affari_token'); } catch {}
   if (logged) try { mine = await req(`/reviews/${p.id}/me`); } catch { logged = false; }
   const field = (name, type, label) => `<input name="${name}" type="${type}" placeholder="${label}" aria-label="${label}" required>`;
@@ -52,7 +53,7 @@ async function sfReviews(box, p, preview) {
       if (kind === 'rev' && !+d.stars) throw new Error('Tocá las estrellas para puntuar.');
       if (kind === 'rev') await req('/reviews/' + p.id, { stars: +d.stars, comment: d.comment });
       else localStorage.setItem('affari_token', (await req('/' + kind, d)).token);
-      sfReviews(box, p);
+      sfReviews(box, p, false, kind === 'rev');
     } catch (err) { fail(err); }
   };
 }

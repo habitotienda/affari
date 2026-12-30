@@ -124,12 +124,11 @@ function showMenu(replace) {
   state.menu = true; state.tk++; state.drawer = false; document.body.classList.remove('no-scroll');
   if (location.hash !== '#/menu') try { replace ? history.replaceState(history.state, '', '#/menu') : history.pushState(null, '', '#/menu'); } catch {}
   root.innerHTML = `<div class="menu">
-    <header class="menu-top"><div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>${Notif.button}</header>
+    <header class="menu-top"><div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div></header>
     <main><header class="page-head"><div><h1>Tus catálogos</h1><p>Elegí con cuál querés trabajar.</p></div></header>
       ${cats.map(c => `<button type="button" class="card shortcut" data-cat="${c.id}">${icon('store', 22)}<span><strong>${esc(c.name)}</strong><small>${c.paused ? 'En pausa por el cupo de tu plan' : esc(c.type)}</small></span></button>`).join('')}
       <button type="button" class="btn btn-primary btn-block" data-new ${full ? 'disabled' : ''}>${icon('plus')}Nuevo catálogo</button>
       <p class="hint">${cats.length} de ${u.billing.catalog_limit} catálogos de tu plan</p></main></div>`;
-  Notif.refresh();
   root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => openCatalog(+b.dataset.cat));
   const add = root.querySelector('[data-new]');
   add.onclick = () => {                      // el formulario se abre en el mismo lugar del botón

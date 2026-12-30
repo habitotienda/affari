@@ -1,7 +1,7 @@
 /* Catálogo · tienda pública y vista previa del editor.
    mountStore(el, { store, products, slug }) -> { update({ store, products }) } */
 /* Aplica las promos vigentes: price pasa a ser el de promo y oldPrice el normal */
-function sfPromos(list) {
+function sfDeals(list) {
   const now = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 16);
   return list.map(p => p.promo_price > 0 && p.promo_price < p.price && (p.promo_end.length === 10 ? p.promo_end + 'T23:59' : p.promo_end) > now ? { ...p, price: p.promo_price, oldPrice: p.price } : p);
 }
@@ -9,9 +9,17 @@ const sfPrice = p => `<span class="sf-price">${p.oldPrice ? `<s class="sf-old">$
 const sfWhen = e => `${e.slice(8, 10)}/${e.slice(5, 7)} ${e.slice(11, 16) || '23:59'} hs`;
 const sfUntil = p => p.oldPrice ? `<span class="sf-until">Hasta ${sfWhen(p.promo_end)}</span>` : '';
 
+/* Promedio de todas las opiniones del catálogo (cada opinión pesa lo mismo) */
+function sfAverage(list) {
+  const n = list.reduce((t, p) => t + (p.reviews || 0), 0);
+  if (!n) return '';
+  const avg = list.reduce((t, p) => t + (p.rating || 0) * (p.reviews || 0), 0) / n;
+  return `<div class="sf-avg" aria-label="Promedio ${avg.toFixed(1)} de 5, ${n} opiniones">${sfStars(avg)} <b>${avg.toFixed(1)}</b> (${n})</div>`;
+}
+
 function mountStore(el, init) {
   let stopPromos = () => {}, paused = false;   // paused se ajusta más abajo: en celulares modestos el fondo animado arranca pausado
-  let store = init.store, raw = init.products || [], products = sfPromos(raw), cat = '', flt = { sort: '', min: '', max: '', stock: false }, lb = null, opener = null, drawer = false, formOpen = false, detail = null;
+  let store = init.store, raw = init.products || [], products = sfDeals(raw), cat = '', flt = { sort: '', min: '', max: '', stock: false }, lb = null, opener = null, drawer = false, formOpen = false, detail = null;
   const info = { name: '', phone: '', delivery: '', address: '', note: '' };   // delivery: '' (sin elegir) | 'retiro' | 'envio'
   const byId = id => products.find(p => p.id === id);
   const cart = sfCart(init.slug ? 'affari:cart:' + init.slug : null, byId);
@@ -98,7 +106,7 @@ function mountStore(el, init) {
     $('[data-hero]').innerHTML = `<header class="sf-hero${t.coverImg ? ' cover' : ''}"${t.coverImg ? ` style="--cdim:${(t.coverDim ?? 30) / 100}"` : ''}>${t.coverImg ? '<img class="sf-cover" alt="" decoding="async">' : ''}<div class="sf-hin"><div class="sf-brand">${store.logo ? `<img class="sf-logo" src="${sfEsc(store.logo)}" alt="Logo de ${sfEsc(store.name)}">` : `<div class="sf-logo ph">${sfEsc((name[0] || 'A').toUpperCase())}</div>`}
       <div class="sf-id"><h1>${sfEsc(name)}</h1><p class="sf-cat">${sfEsc(store.type || '')}</p></div></div>
       ${t.description ? `<p class="sf-desc">${sfEsc(t.description)}</p>` : ''}
-      ${badgesHTML(t)}</div></header>
+      ${badgesHTML(t)}</div>${sfAverage(live())}</header>
       ${t.banner ? `<div class="sf-banner">${sfEsc(t.banner)}</div>` : ''}${sfPromos(t.promos)}`;
     if (t.coverImg) $('.sf-cover').src = t.coverImg;
     const hb = $('[data-hours-toggle]'); if (hb) hb.setAttribute('aria-expanded', String(hoursOpen));
@@ -339,8 +347,12 @@ function mountStore(el, init) {
   const key = list => list.map(p => (p.oldPrice ? p.id : '')).join();
   const tick = setInterval(() => {              // la promo vence sola, sin recargar la página
     if (!el.isConnected) return clearInterval(tick);
-    const next = sfPromos(raw);
+    const next = sfDeals(raw);
     if (key(next) !== key(products)) { products = next; drawAll(); }
   }, 20000);
-  return { update(next) { if (next.store) store = next.store; if (next.products) { raw = next.products; products = sfPromos(raw); } drawAll(); } };
+  el.addEventListener('sf-rated', e => {       // opinión nueva: se actualiza el promedio sin recargar
+    [...raw, ...products].forEach(p => { if (p.id === e.detail.id) Object.assign(p, e.detail); });
+    drawAll();
+  });
+  return { update(next) { if (next.store) store = next.store; if (next.products) { raw = next.products; products = sfDeals(raw); } drawAll(); } };
 }

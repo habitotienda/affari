@@ -281,6 +281,6 @@ tr.tk-row{cursor:pointer}tr.tk-row:focus-visible{outline:2px solid var(--primary
 .notif header{display:flex;justify-content:space-between;align-items:center;padding:12px}
 .notif article,.notif>p{margin:0;padding:12px;border-top:1px solid #e2e8f0;overflow-wrap:anywhere}
 .notif article p{margin:4px 0}.notif small{color:#64748b}.notif article.new{background:#eff6ff}
-@media(min-width:901px){.notif{top:12px;left:12px;right:auto}}
-.menu-top .bell{margin-left:auto;color:#fff}
+@media(min-width:1001px){.notif{top:12px;left:12px;right:auto}}
 .topbar .bell{color:#0f2e25;background:#dfeee8}
+@media(max-width:1000px){.sheet-head .bell{display:none}}

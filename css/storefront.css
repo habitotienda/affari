@@ -471,3 +471,6 @@
 .sf-reviews form{display:grid;gap:8px;margin:6px 0}
 .sf-reviews input,.sf-reviews textarea,.sf-reviews button{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #cbd5e1;width:100%;box-sizing:border-box}
 .sf-reviews button{background:#0f172a;color:#fff;font-weight:700}
+
+.sf-avg{position:absolute;right:12px;bottom:10px;z-index:2;display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.95);color:#0f172a;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.sf-hero:has(.sf-avg){padding-bottom:46px}
