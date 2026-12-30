@@ -13,3 +13,34 @@ td.mv-act{width:1%;white-space:nowrap}
 .mv-inline{display:none;margin-top:8px}.mv-inline .act{justify-content:flex-start}
 @media(max-width:760px){.mv-inline{display:block}.mv-col{display:none}}
 .btn-primary.mv-danger{background:var(--danger);border-color:var(--danger);color:#fff}
+
+/* Caja en celular: concepto y monto arriba, fecha y etiquetas debajo, botones al final */
+@media(max-width:760px){
+  #view[data-page=caja] table.mov-list,#view[data-page=caja] .mov-list tbody{display:block;width:100%;min-width:0}
+  #view[data-page=caja] .mov-list thead,#view[data-page=caja] .mov-list td.mv-col{display:none}
+  #view[data-page=caja] .mov-list tbody tr{display:grid;grid-template-columns:auto auto 1fr auto;grid-template-areas:"what what what sum" "date type method method" "act act act act";column-gap:8px;row-gap:8px;align-items:center;padding:14px 16px;border:0;border-bottom:1px solid var(--border)}
+  #view[data-page=caja] .mov-list tbody tr:last-child{border-bottom:0}
+  #view[data-page=caja] .mov-list tbody td{display:block;padding:0;border:0;min-width:0;text-align:left}
+  #view[data-page=caja] .mov-list td:nth-child(1){grid-area:date;font-size:13px;white-space:nowrap}
+  #view[data-page=caja] .mov-list td:nth-child(2){display:contents}
+  #view[data-page=caja] .mov-list td:nth-child(3){grid-area:type}
+  #view[data-page=caja] .mov-list td:nth-child(4){grid-area:method;font-size:13px;color:var(--muted)}
+  #view[data-page=caja] .mov-list td:nth-child(4).mov-dup{display:none}
+  #view[data-page=caja] .mov-list td.num{grid-area:sum;align-self:start;text-align:right;font-weight:700;white-space:nowrap}
+  #view[data-page=caja] .mov-list .mov-what{grid-area:what;font-weight:600;overflow-wrap:anywhere}
+  #view[data-page=caja] .mov-list .mv-inline{grid-area:act;margin:2px 0 0}
+}
+/* Etiquetas bajo el monto; fecha a la derecha de los botones */
+.mov-method{display:none}
+@media(max-width:760px){
+  #view[data-page=caja] .mov-list tbody tr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"what sum" "what type" "act date"}
+  #view[data-page=caja] .mov-list .mov-what{align-self:start}
+  #view[data-page=caja] .mov-list td.num,#view[data-page=caja] .mov-list td:nth-child(3){justify-self:end}
+  #view[data-page=caja] .mov-list td:nth-child(4){display:none}
+  #view[data-page=caja] .mov-list .mov-method{display:inline;margin-right:8px;font-size:12.5px;color:var(--muted)}
+  #view[data-page=caja] .mov-list td:nth-child(1){justify-self:end;align-self:end;padding-bottom:4px;font-size:11.5px}
+  #view[data-page=caja] .mov-list .mv-inline .btn{padding-left:11px;padding-right:11px}
+}
+@media(max-width:359px){
+  #view[data-page=caja] .mov-list tbody tr{grid-template-areas:"what sum" "what type" "act act" "date date"}
+}
