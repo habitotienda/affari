@@ -22,7 +22,7 @@ function renderLanding(root, { onLogin, onRegister }) {
   const reveal = (i = 0) => `data-reveal style="--d:${i * 80}ms"`;
   root.innerHTML = `
   <header class="lp-head" id="lpHead"><div class="lp-bar">
-    <a class="lp-brand" href="#inicio">${LOGO_SVG}AFFARI</a>
+    <a class="lp-brand" href="#inicio">${LOGO_SVG}${WORDMARK_SVG}</a>
     <nav class="lp-nav" aria-label="Secciones"><a href="#funcionalidades">Funcionalidades</a><a href="#catalogo">Catálogo</a><a href="#precios">Precios</a></nav>
     <div class="lp-cta"><button class="btn btn-ghost" data-auth="login">Iniciar sesión</button><button class="btn btn-primary" data-auth="register">Registrarse gratis</button></div>
   </div></header>
@@ -87,7 +87,7 @@ function renderLanding(root, { onLogin, onRegister }) {
       <button class="btn btn-primary btn-lg" data-auth="register">Registrarse gratis</button>
     </div></div>
   </main>
-  <footer class="lp-foot"><div class="wrap"><a class="lp-brand" href="#inicio">${LOGO_SVG}AFFARI</a><span>Gestión comercial y financiera para micronegocios y PyMEs de Argentina.</span></div></footer>`;
+  <footer class="lp-foot"><div class="wrap"><a class="lp-brand" href="#inicio">${LOGO_SVG}${WORDMARK_SVG}</a><span>Gestión comercial y financiera para micronegocios y PyMEs de Argentina.</span></div></footer>`;
 
   root.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => {
     if (b.closest('.plan')) try { b.dataset.plan ? sessionStorage.setItem('affariPlan', b.dataset.plan) : sessionStorage.removeItem('affariPlan'); } catch {}   // «Probar Pro» / «Elegir Negocio»: al registrarse va directo a pagar

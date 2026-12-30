@@ -3,8 +3,8 @@
   --bg:#F2F6F4; --border:#DCE6E1; --primary:#08765A; --primary-2:#12A77C; --primary-soft:#E2F5EC;
   --ink:#0E241D; --muted:#586C65; --pine:#0C2E24; --mint:#8AF0C2;
   --radius:4px; --shadow:0 1px 2px rgba(12,46,36,.05);
-  --font:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --display:"Bricolage Grotesque",var(--font);
+  --font:"Affari",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Affari",var(--font);
 }
 body{font-size:14.5px}
 h1,h2,h3,.kpi strong,.price,.mock .big{font-family:var(--display);letter-spacing:-.015em}
@@ -330,3 +330,31 @@ td{padding:14px 20px}
 .mvadd-fiado>small{grid-column:1/-1}
 .modal .mvadd-q{max-width:none;box-sizing:border-box}
 @media(max-width:900px){#view[data-page=fiados] td .act{display:grid;grid-template-columns:1fr 1fr}}
+
+.brand,.lp-brand{font-family:var(--display)}
+.wordmark{height:22px;width:auto;flex:none;display:block;overflow:visible}
+.lp-brand .wordmark{height:17px}
+@media(max-width:420px){.lp-brand .wordmark{height:15px}.lp-brand{gap:5px}.lp-brand .logo-mark{width:28px;height:28px}}
+@media(max-width:900px){
+  #view[data-page=inventario] .page-head>:last-child:not(:first-child){display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  #view[data-page=inventario] .page-head .btn-primary{grid-column:1/-1}
+  #view .toolbar-row input{max-width:none;flex:1 1 100%}
+}
+
+/* Menú agrupado */
+.nav-head{margin:12px 12px 2px;font-size:12px;font-weight:700;color:#7FA697}
+/* Ventanas: título y botón principal siempre a la vista */
+.modal{padding:0 22px 22px}
+.modal-head{position:sticky;top:0;z-index:3;margin:0 -22px 18px;padding:16px 22px;background:var(--card);border-bottom:1px solid var(--border)}
+.modal>[data-submit]{position:sticky;bottom:0;z-index:2;min-height:50px;margin-top:18px;font-size:15.5px;box-shadow:0 3px 0 var(--edge-dark),0 0 0 8px var(--card)}
+.modal .field label{font-weight:700;color:var(--ink)}
+.modal input#ma{font-family:var(--display);font-weight:700;font-size:22px!important;min-height:54px}
+@media(max-width:900px){
+  .modal,.modal.wide{padding:0 18px calc(18px + env(safe-area-inset-bottom))}
+  .modal-head{margin:0 -18px 16px;padding:12px 18px}
+  .sidebar .nav-head{grid-column:1/-1;align-self:end;margin:0 2px}
+  .sidebar .nav{grid-auto-rows:minmax(0,auto)}
+  .sidebar .nav button{min-height:64px}
+  #view[data-page=dashboard] .shortcuts+*{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  #view[data-page=dashboard] .shortcuts+*>:nth-child(2){order:-1}
+}

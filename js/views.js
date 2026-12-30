@@ -35,6 +35,7 @@ function openModal({ title, html, submit = 'Guardar', onSubmit, wide, hideSubmit
     <div class="modal-head"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button></div>
     <div class="error hidden" data-err role="alert"></div>${html}${hideSubmit ? '' : `<button class="btn btn-primary btn-block" data-submit>${submit}</button>`}</form>`;
   const form = ov.querySelector('form');
+  if (matchMedia('(pointer:fine)').matches) setTimeout(() => form.querySelector('select,textarea,input:not([type=hidden],[type=radio],[type=checkbox],[type=file])')?.focus(), 60);
   const onKey = e => e.key === 'Escape' && close();
   const close = () => { document.removeEventListener('keydown', onKey); Back.release(bh); ov.classList.add('closing'); setTimeout(() => ov.remove(), 180); };
   const bh = Back.open({ onBack: () => { close(); } });          // «atrás» del celular cierra el diálogo
@@ -85,7 +86,7 @@ async function openSaleModal(kind = 'entrada') {
     html: (sale ? productFields(products) : '') + fld('Concepto', `<input id="mc" value="${sale ? 'Venta mostrador' : ''}" placeholder="${sale ? '' : 'Ej: Alquiler, luz, flete'}" required>`, 'mc') +
       (sale ? '' : fld('Proveedor (opcional)', `<input id="mv" list="mvl" maxlength="60" autocomplete="off" placeholder="Elegí uno o escribí el nombre"><datalist id="mvl">${suppliers.map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>`, 'mv')) +
       fld('Monto (ARS)', '<input id="ma" type="number" min="1" step="any" inputmode="decimal" placeholder="0" required>', 'ma') +
-      fld(sale ? 'Fecha de la venta' : 'Fecha del gasto', `<input id="md" type="date" max="${today}" value="${today}" required>`, 'md') + methodSeg(),
+      methodSeg() + fld(sale ? 'Fecha de la venta' : 'Fecha del gasto', `<input id="md" type="date" max="${today}" value="${today}" required>`, 'md'),
     onSubmit: async (f, close) => {
       const day = f.querySelector('#md').value;
       await api('/sales', { method: 'POST', body: { kind, concept: f.querySelector('#mc').value.trim(), amount: Number(f.querySelector('#ma').value),
@@ -530,7 +531,7 @@ const VIEWS = {
   },
   async config(el) {
     const u = state.user;
-    el.innerHTML = head('Configuración', 'Datos del negocio, enlace del catálogo y mensaje de cobro.') + `<div class="card cfg"><div class="section-title">Mi negocio</div><form id="cfg">
+    el.innerHTML = head('Configuración', 'Datos del negocio, enlace del catálogo y mensaje de cobro.') + photoCard(u) + `<div class="card cfg"><div class="section-title">Mi negocio</div><form id="cfg">
       <div class="error hidden" data-err role="alert"></div>${fld('Nombre del negocio', `<input id="cn" required value="${esc(u.business)}">`, 'cn')}
       ${fld('Tipo de negocio', `<select id="ct">${BUSINESS_TYPES.map(t => `<option ${t === u.business_type ? 'selected' : ''}>${t}</option>`).join('')}</select>`, 'ct')}
       ${fld('Enlace del catálogo', `<div class="slug-in"><span>${esc(location.host)}/c/</span><input id="cs" required pattern="[a-z0-9\\-]{3,40}" value="${esc(u.slug)}"></div>`, 'cs')}
@@ -545,3 +546,37 @@ const VIEWS = {
     };
   }
 };
+
+/* ---------- Foto de perfil ---------- */
+function avatarHTML(u) { return u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(u.name[0].toUpperCase()); }
+function photoCard(u) {
+  return `<div class="card cfg photo-card"><button type="button" class="avatar avatar-lg" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button><div><strong>Foto de perfil</strong><div class="photo-actions"><button type="button" class="btn btn-sm" data-photo>Subir foto</button><button type="button" class="btn btn-sm" data-photo-rm ${u.photo ? '' : 'hidden'}>Quitar</button></div></div></div>`;
+}
+/* Recorta al centro y reduce a 256 px antes de subirla */
+function squarePhoto(file) {
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+      x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 256, 256);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .85));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); bad(new Error('No pudimos leer esa imagen.')); };
+    im.src = url;
+  });
+}
+async function savePhoto(photo) {
+  await api('/me/photo', { method: 'PUT', body: { photo } });
+  state.user.photo = photo;
+  document.querySelectorAll('.avatar[data-photo]').forEach(a => a.innerHTML = avatarHTML(state.user));
+  document.querySelectorAll('[data-photo-rm]').forEach(b => b.hidden = !photo);
+  toast(photo ? 'Foto de perfil actualizada' : 'Foto de perfil quitada');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-photo-rm]')) return savePhoto('').catch(err => toast(err.message));
+  if (!e.target.closest('[data-photo]')) return;
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
+  i.onchange = async () => { try { if (i.files[0]) await savePhoto(await squarePhoto(i.files[0])); } catch (err) { toast(err.message); } };
+  i.click();
+});

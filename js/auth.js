@@ -53,7 +53,7 @@ function renderAuth(root, onSuccess, startMode = 'login', onBack = null) {
     const login = mode === 'login';
     root.innerHTML = `<div class="auth">
       <aside class="auth-brand">
-        <div class="brand">${LOGO_SVG}AFFARI</div>
+        <div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>
         <div><h2>Tu negocio en orden, tus cuentas claras.</h2>
         <p>Registrá ventas, controlá el stock y llevá el cuaderno de fiados desde un solo lugar.</p></div>
         <svg class="auth-art" viewBox="0 0 440 180" fill="none" aria-hidden="true">
@@ -150,7 +150,7 @@ function emailForm(form, email, back) {
   form.querySelector('#fpEmail').value = email;
 }
 function renderReset(root, token, back) {
-  root.innerHTML = `<div class="auth"><aside class="auth-brand"><div class="brand">${LOGO_SVG}AFFARI</div>
+  root.innerHTML = `<div class="auth"><aside class="auth-brand"><div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>
     <div><h2>Tu negocio en orden, tus cuentas claras.</h2></div><span></span></aside>
     <main class="auth-form-wrap"><form class="auth-card"></form></main></div>`;
   const form = root.querySelector('form');

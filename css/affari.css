@@ -1,0 +1,57 @@
+/* Tipografía Affari y pulido de interfaces (conserva el relieve 3D) */
+@font-face{font-family:"Affari";src:url("/assets/fonts/affari-400.woff") format("woff");size-adjust:93%;font-weight:100 400;font-display:swap}
+@font-face{font-family:"Affari";src:url("/assets/fonts/affari-500.woff") format("woff");size-adjust:93%;font-weight:500;font-display:swap}
+@font-face{font-family:"Affari";src:url("/assets/fonts/affari-700.woff") format("woff");size-adjust:93%;font-weight:600 900;font-display:swap}
+
+:root{--font:"Affari",system-ui,sans-serif;--display:var(--font);--radius:10px;--edge:#C3D6CD}
+h1,h2,h3{letter-spacing:-.025em;line-height:1.2;text-wrap:balance}
+.card,.kpi,.shortcut,.modal,.sf-card{border-radius:14px}
+.btn,.field input:not([type=checkbox],[type=radio],[type=range]),.field select,.field textarea,.sidebar .nav button{border-radius:10px}
+.btn{font-weight:500}
+.kpi,.sf-card{transition:transform .12s,box-shadow .12s}
+.sf-card{box-shadow:0 3px 0 rgba(12,46,36,.16),0 14px 24px -16px rgba(12,46,36,.45)}
+@media(hover:hover){.kpi:hover,.sf-card:hover{transform:translateY(-3px);box-shadow:0 6px 0 var(--edge),0 18px 30px -14px rgba(12,46,36,.4)}}
+.sf-chip,.sf-cat,.plan-chip,.hrs-chip{box-shadow:0 2px 0 rgba(12,46,36,.14)}
+.sf-chip:active,.sf-cat:active,.sf-add:active{transform:translateY(2px);box-shadow:none}
+.sf-search{box-shadow:inset 0 2px 4px rgba(12,46,36,.1)}
+.ico{stroke-width:1.85;filter:drop-shadow(0 1px 0 rgba(12,46,36,.22))}
+:focus-visible{outline:3px solid #12A77C;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Proveedores en celular: tarjetas, sin desplazamiento lateral */
+@media(max-width:900px){
+  #view[data-page=proveedores] :is(table,tbody){display:block;width:100%;min-width:0}
+  #view[data-page=proveedores] thead{display:none}
+  #view[data-page=proveedores] tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;height:auto;padding:14px;border-top:1px solid var(--border)}
+  #view[data-page=proveedores] tbody td{display:block;border:0;padding:0;height:auto;white-space:normal;text-align:left;background:transparent}
+  #view[data-page=proveedores] td:nth-child(1){grid-area:1/1}
+  #view[data-page=proveedores] td:nth-child(2){grid-area:2/1;font-size:13px;color:var(--muted)}
+  #view[data-page=proveedores] :is(td:nth-child(3),td.sin-fecha){display:none}
+  #view[data-page=proveedores] td:nth-child(4){grid-area:3/1;font-size:13px}
+  #view[data-page=proveedores] td:nth-child(4)::before{content:"Vence "}
+  #view[data-page=proveedores] td:nth-child(5){grid-area:1/2/3/3;text-align:right;font-size:17px;font-weight:700}
+  #view[data-page=proveedores] td:last-child{grid-area:4/1/5/3;margin-top:8px}
+  #view[data-page=proveedores] td .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+  #view[data-page=proveedores] td .act>*{flex:1;justify-content:center}
+  #view[data-page=proveedores] td .act>.btn-danger{flex:0 0 44px}
+}
+@media(max-width:900px){
+  #view[data-page=proveedores] td .act{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  #view[data-page=proveedores] td .act>.btn{grid-column:span 3;min-height:40px;white-space:nowrap}
+  #view[data-page=proveedores] td .act>[data-ed]{grid-column:span 2}
+  #view[data-page=proveedores] td .act>.btn-danger{grid-column:span 1;padding:0}
+}
+
+/* Carga sin barras: el logo se hunde como una tecla */
+.aff-load{display:flex;justify-content:center;padding:22vh 0}
+.aff-load img{width:56px;height:56px;border-radius:13px;box-shadow:0 4px 0 var(--edge);animation:aff-press 1.1s ease-in-out infinite}
+@keyframes aff-press{50%{transform:translateY(4px);box-shadow:0 0 0 var(--edge)}}
+.st-skel i,.st-skel-i{animation:none}
+@media(prefers-reduced-motion:reduce){.aff-load img{animation:none}}
+/* Foto de perfil */
+.avatar{border:0;padding:0;overflow:hidden;border-radius:50%;cursor:pointer;flex:none;font-family:var(--font)}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar-lg{width:76px;height:76px;font-size:28px;box-shadow:0 4px 0 var(--edge)}
+.photo-card{display:flex;align-items:center;gap:16px;margin-bottom:14px;padding:16px}
+.photo-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.photo-actions [hidden]{display:none!important}

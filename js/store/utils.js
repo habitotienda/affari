@@ -14,7 +14,7 @@ function sfModes(t) {
   const m = []; if (pickup) m.push('retiro'); if (ship) m.push('envio');
   return m.length ? m : ['retiro'];
 }
-const SF_FONTS = { modern: '"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif', classic: 'Georgia,"Times New Roman",serif', tech: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' };
+const SF_FONTS = { modern: '"Affari",system-ui,-apple-system,"Segoe UI",sans-serif', classic: 'Georgia,"Times New Roman",serif', tech: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' };
 
 const sfSvg = (d, s = 18, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 /* Íconos de dos tonos (línea + relleno suave del color de acento) para las formas de entrega */

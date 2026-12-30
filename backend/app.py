@@ -192,7 +192,7 @@ class StoreIn(BaseModel):
 def load_user(c, uid, logo=False):
     """El logo (base64, hasta 300 KB) solo se trae cuando de verdad se devuelve al navegador: no en cada request autenticado."""
     u = c.execute(f"""SELECT u.id, u.name, u.email, u.phone, s.id AS store_id, s.name AS business, s.type AS business_type,
-                            s.slug, s.reminder_tpl, s.theme, s.hours, u.created_at, u.plan, u.plan_expires_at, u.trial_ends_at, {"s.logo" if logo else "NULL"} AS logo FROM users u JOIN stores s ON s.user_id = u.id WHERE u.id = ?""", (uid,)).fetchone()
+                            s.slug, s.reminder_tpl, s.theme, s.hours, u.created_at, u.plan, u.plan_expires_at, u.trial_ends_at, {"s.logo" if logo else "NULL"} AS logo, {"u.photo" if logo else "NULL"} AS photo FROM users u JOIN stores s ON s.user_id = u.id WHERE u.id = ?""", (uid,)).fetchone()
     if not u:
         return None
     u = dict(u); u["reminder_tpl"] = u["reminder_tpl"] or DEFAULT_TPL
@@ -202,7 +202,7 @@ def load_user(c, uid, logo=False):
     return u
 
 def public_user(u):
-    return {**{k: u[k] for k in ("id", "name", "email", "phone", "business", "business_type", "slug", "reminder_tpl", "logo", "hours")}, "theme": theme_view(u["theme"], u["store_id"]), "billing": u["billing"]}
+    return {**{k: u[k] for k in ("id", "name", "email", "phone", "business", "business_type", "slug", "reminder_tpl", "logo", "photo", "hours")}, "theme": theme_view(u["theme"], u["store_id"]), "billing": u["billing"]}
 
 _ucache, _ucache_lock, USER_TTL = {}, threading.Lock(), 20
 
@@ -301,6 +301,18 @@ def reset_password(d: ResetIn):
     if not password_reset.change_password(d.token, d.password):
         raise HTTPException(400, "El enlace venció o ya se usó. Pedí uno nuevo.")
     return {"ok": True}
+
+class PhotoIn(BaseModel):
+    photo: str = ""                # "" = quitar la foto
+
+@app.put("/api/me/photo")
+def set_photo(d: PhotoIn, u=Depends(current_user)):
+    if d.photo and (len(d.photo) > 200_000 or not IMG.match(d.photo)):
+        raise HTTPException(400, "La foto debe ser PNG, JPG o WebP y pesar poco.")
+    with db.conn() as c:
+        c.execute("UPDATE users SET photo = ? WHERE id = ?", (d.photo or None, u["id"]))
+    forget_user(u["id"])
+    return {"photo": d.photo}
 
 @app.get("/api/me")
 def me(u=Depends(current_user)):

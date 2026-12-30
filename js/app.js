@@ -2,10 +2,15 @@
 const root = document.getElementById('root');
 const ars = n => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n || 0);
 const NAV = [
-  ['dashboard', 'Dashboard', 'dashboard'], ['caja', 'Caja y Ventas', 'cash'], ['balance', 'Balance', 'balance'], ['presupuestos', 'Presupuestos', 'quote'], ['flujo', 'Flujo de caja', 'wallet'], ['reportes', 'Estadísticas', 'trend'],
+  ['dashboard', 'Inicio', 'dashboard'], ['caja', 'Caja y Ventas', 'cash'], ['balance', 'Balance', 'balance'], ['presupuestos', 'Presupuestos', 'quote'], ['flujo', 'Flujo de caja', 'wallet'], ['reportes', 'Estadísticas', 'trend'],
   ['inventario', 'Inventario & Stock', 'box'], ['asistente', 'Asistente IA', 'spark'], ['fiados', 'Cuaderno de Fiados', 'book'], ['deudas', 'Deudas', 'scale'], ['clientes', 'Clientes', 'users'],
   ['proveedores', 'Proveedores', 'truck'], ['catalogo', 'Catálogo Digital', 'store'], ['estudio', 'Estudio de Diseño', 'palette'], ['config', 'Configuración', 'settings']
 ];
+/* Menú ordenado por tarea: cada grupo lleva su título */
+const NAV_GROUPS = [['', ['dashboard', 'caja']], ['Vender', ['presupuestos', 'fiados', 'clientes', 'catalogo', 'estudio']], ['Stock', ['inventario', 'proveedores']], ['Dinero', ['balance', 'flujo', 'reportes', 'estadisticas', 'deudas']], ['Ayuda y ajustes', ['asistente', 'config']]];
+const navRank = id => { const i = NAV_GROUPS.flatMap(g => g[1]).indexOf(id); return i < 0 ? 99 : i; };
+NAV.sort((a, b) => navRank(a[0]) - navRank(b[0]));
+const navHead = id => { const g = NAV_GROUPS.find(x => x[0] && x[1].find(v => NAV.some(n => n[0] === v)) === id); return g ? `<p class="nav-head">${g[0]}</p>` : ''; };
 const state = { user: null, view: 'dashboard', tk: 0 };
 /* ---------- Rutas con # (recargar no te lleva al inicio; «atrás» del celular vuelve a la sección anterior) ----------
    #/inicio · #/caja · #/productos (inventario) · #/catalogo · #/clientes … */
@@ -63,7 +68,7 @@ const LIVE_SAFE = new Set(['dashboard', 'caja', 'fiados', 'inventario', 'cliente
 const WARM = { dashboard: ['/dashboard'], caja: ['/dashboard', '/sales'], inventario: ['/products'], fiados: ['/clients'], clientes: ['/clients'],
   proveedores: ['/suppliers'], deudas: ['/debts'], catalogo: ['/products'] };
 const viewPaths = v => DataStore.depsOf(v).length ? DataStore.depsOf(v) : (WARM[v] || []);
-const SKELETON = '<div class="skel" aria-busy="true" aria-label="Cargando"><div class="skel-h"></div><div class="skel-row"><i></i><i></i><i></i><i></i></div><div class="skel-card"></div></div>';
+const SKELETON = '<div class="aff-load" aria-busy="true" aria-label="Cargando"><img src="/assets/icons/logo.svg" alt=""></div>';
 /* Con localStorage.affariPerf = 1 la consola muestra cuánto tarda cada cambio de sección */
 const perf = (view, t0, silent) => { try { if (localStorage.getItem('affariPerf')) console.log(`[affari] ${view}${silent ? ' (en segundo plano)' : ''}: ${Math.round(performance.now() - t0)} ms`); } catch {} };
 /* Precalienta en tiempo libre las pantallas principales: cuando la persona hace clic, los datos ya están */
@@ -109,19 +114,19 @@ function renderShell() {
   state.drawer = false; document.body.classList.remove('no-scroll');
   root.innerHTML = `<div class="app">
     <header class="topbar">
-      <div class="brand">${LOGO_SVG}AFFARI</div>
-      <div class="avatar" aria-hidden="true">${initial}</div>
+      <div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>
+      <button type="button" class="avatar" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button>
     </header>
     <div class="scrim" id="scrim"></div>
     <aside class="sidebar" id="sidebar" aria-label="Menú principal">
-      <div class="brand">${LOGO_SVG}AFFARI<button class="icon-btn drawer-close" id="menu-close" type="button" aria-label="Cerrar menú">${icon('close', 22)}</button></div>
-      <nav class="nav" aria-label="Principal">${NAV.map(([id, label, ic]) =>
+      <div class="brand">${LOGO_SVG}${WORDMARK_SVG}<button class="icon-btn drawer-close" id="menu-close" type="button" aria-label="Cerrar menú">${icon('close', 22)}</button></div>
+      <nav class="nav" aria-label="Principal">${NAV.map(([id, label, ic]) => navHead(id) +
         `<button data-view="${id}" class="${state.view === id ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic, 20)}<span>${label}</span></button>`).join('')}</nav>
       <div class="side-foot">
         <button class="btn" id="install-app" type="button" style="display:none">${icon('box')}Instalar aplicación</button>
         ${Billing.chipHtml()}
         <span class="cash-badge">Caja abierta</span>
-        <div class="who"><div class="avatar">${initial}</div><div><strong>${esc(u.name.split(' ')[0])}</strong><small>${esc(u.business)}</small></div></div>
+        <div class="who"><button type="button" class="avatar" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button><div><strong>${esc(u.name.split(' ')[0])}</strong><small>${esc(u.business)}</small></div></div>
         <button class="btn" id="logout">${icon('logout')}Cerrar sesión</button>
       </div>
     </aside>
@@ -189,7 +194,7 @@ function drawDashboard(el, d) {
     <section class="kpis">
       <div class="card kpi pos"><span>Ventas del día</span><strong>${ars(k.sales_today)}</strong><small>${k.sales_count} operaciones</small></div>
       <div class="card kpi"><span>Flujo de caja</span><strong>${ars(k.cash + k.transfer + k.card)}</strong><small>Efvo ${ars(k.cash)} · Transf. ${ars(k.transfer)} · Tarj. ${ars(k.card)}</small></div>
-      <div class="card kpi"><span>Fiados pendientes</span><strong>${ars(k.fiados)}</strong><small>${k.fiados_clients} clientes por cobrar · debés ${ars(k.payable)}</small></div>
+      <div class="card kpi"><span>Fiados pendientes</span><strong>${ars(k.fiados)}</strong><small>${k.fiados_clients} ${k.fiados_clients === 1 ? 'cliente' : 'clientes'} por cobrar · debés ${ars(k.payable)}</small></div>
       <div class="card kpi pos"><span>Ganancia estimada</span><strong>${ars(k.profit)}</strong><small>Ventas menos costo</small></div>
     </section>
     <section class="shortcuts">

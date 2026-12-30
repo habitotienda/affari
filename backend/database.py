@@ -152,7 +152,7 @@ def conn():
 MIGRATIONS = [
     ("stores", "slug", "TEXT"), ("stores", "reminder_tpl", "TEXT"),
     ("products", "description", "TEXT NOT NULL DEFAULT ''"), ("products", "active", "INTEGER NOT NULL DEFAULT 1"),
-    ("stores", "theme", "TEXT"), ("stores", "logo", "TEXT"),
+    ("stores", "theme", "TEXT"), ("stores", "logo", "TEXT"), ("users", "photo", "TEXT"),
     ("products", "category", "TEXT NOT NULL DEFAULT ''"), ("products", "images", "TEXT NOT NULL DEFAULT '[]'"),
     ("sales", "is_payment", "INTEGER NOT NULL DEFAULT 0"),
     ("sales", "product_id", "INTEGER"), ("sales", "product_name", "TEXT"), ("sales", "qty", "INTEGER NOT NULL DEFAULT 0"),
