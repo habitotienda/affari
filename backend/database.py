@@ -150,6 +150,7 @@ def conn():
 
 # Columnas nuevas para bases creadas con versiones anteriores
 MIGRATIONS = [
+    ("users", "notif_seen", "TEXT NOT NULL DEFAULT ''"),
     ("products", "promo_price", "REAL NOT NULL DEFAULT 0"), ("products", "promo_end", "TEXT NOT NULL DEFAULT ''"), ("products", "combo", "TEXT NOT NULL DEFAULT ''"),
     ("stores", "slug", "TEXT"), ("stores", "reminder_tpl", "TEXT"),
     ("products", "description", "TEXT NOT NULL DEFAULT ''"), ("products", "active", "INTEGER NOT NULL DEFAULT 1"),

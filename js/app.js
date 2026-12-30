@@ -124,11 +124,12 @@ function showMenu(replace) {
   state.menu = true; state.tk++; state.drawer = false; document.body.classList.remove('no-scroll');
   if (location.hash !== '#/menu') try { replace ? history.replaceState(history.state, '', '#/menu') : history.pushState(null, '', '#/menu'); } catch {}
   root.innerHTML = `<div class="menu">
-    <header class="menu-top"><div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div></header>
+    <header class="menu-top"><div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>${Notif.button}</header>
     <main><header class="page-head"><div><h1>Tus catálogos</h1><p>Elegí con cuál querés trabajar.</p></div></header>
       ${cats.map(c => `<button type="button" class="card shortcut" data-cat="${c.id}">${icon('store', 22)}<span><strong>${esc(c.name)}</strong><small>${c.paused ? 'En pausa por el cupo de tu plan' : esc(c.type)}</small></span></button>`).join('')}
       <button type="button" class="btn btn-primary btn-block" data-new ${full ? 'disabled' : ''}>${icon('plus')}Nuevo catálogo</button>
       <p class="hint">${cats.length} de ${u.billing.catalog_limit} catálogos de tu plan</p></main></div>`;
+  Notif.refresh();
   root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => openCatalog(+b.dataset.cat));
   const add = root.querySelector('[data-new]');
   add.onclick = () => {                      // el formulario se abre en el mismo lugar del botón
@@ -161,11 +162,12 @@ function renderShell() {
   root.innerHTML = `<div class="app">
     <header class="topbar">
       <div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div>
+      ${Notif.button}
       <button type="button" class="avatar" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button>
     </header>
     <div class="scrim" id="scrim"></div>
     <aside class="sidebar" id="sidebar" aria-label="Menú principal">
-      <div class="sheet-head"><button type="button" class="grab" aria-label="Cerrar menú"></button><div class="brand">${LOGO_SVG}${WORDMARK_SVG}<button class="icon-btn drawer-close" id="menu-close" type="button" aria-label="Cerrar menú">${icon('close', 22)}</button></div></div><div class="sheet-body">
+      <div class="sheet-head"><button type="button" class="grab" aria-label="Cerrar menú"></button><div class="brand">${LOGO_SVG}${WORDMARK_SVG}${Notif.button}<button class="icon-btn drawer-close" id="menu-close" type="button" aria-label="Cerrar menú">${icon('close', 22)}</button></div></div><div class="sheet-body">
       <nav class="nav" aria-label="Principal">${NAV.map(([id, label, ic]) => navHead(id) +
         `<button data-view="${id}" class="${state.view === id ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic, 20)}<span>${label}</span></button>`).join('')}</nav>
       <div class="side-foot">
@@ -179,6 +181,7 @@ function renderShell() {
     <nav class="tabbar" aria-label="Accesos rápidos">${[['dashboard', 'Inicio', 'dashboard'], ['caja', 'Caja', 'cash'], ['', 'Vender', 'plus'], ['inventario', 'Stock', 'box'], ['', 'Más', 'menu']].map(([id, label, ic]) =>
       `<button type="button" ${id ? `data-tab="${id}"` : ''} class="${label === 'Vender' ? 'sell' : ''}${state.view === id ? ' active' : ''}" ${label === 'Más' ? 'data-more aria-haspopup="true" aria-expanded="false" aria-controls="sidebar"' : ''}>${label === 'Vender' ? `<i>${icon(ic, 26)}</i>` : icon(ic, 22)}${label}</button>`).join('')}</nav></div>`;
   root.querySelector('.app').dataset.page = state.view;
+  Notif.refresh();
   root.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => go(b.dataset.tab); });
   if (hasMenu()) root.querySelectorAll('.topbar .brand, .sheet-head .brand').forEach(b => {   // tocar el logo vuelve al menú
     b.style.cursor = 'pointer';

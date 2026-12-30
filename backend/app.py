@@ -333,6 +333,19 @@ def set_photo(d: PhotoIn, u=Depends(current_user)):
     forget_user(u["id"])
     return {"photo": d.photo}
 
+class NameIn(BaseModel):
+    name: str
+
+@app.put("/api/me/name")
+def set_name(d: NameIn, u=Depends(current_user)):
+    name = " ".join(d.name.split())[:60]
+    if not name:
+        raise HTTPException(400, "Completá tu nombre.")
+    with db.conn() as c:
+        c.execute("UPDATE users SET name = ? WHERE id = ?", (name, u["id"]))
+    forget_user(u["id"])
+    return {"name": name}
+
 @app.get("/api/me")
 def me(u=Depends(current_user)):
     with db.conn() as c:
@@ -1065,6 +1078,8 @@ def public_qr(slug: str, request: Request):
     segno.make(f"{str(request.base_url).rstrip('/')}/c/{slug}", error="m").save(buf, kind="svg", scale=8, border=2, dark="#0F172A", xmldecl=False)
     return Response(buf.getvalue(), media_type="image/svg+xml")
 
+import notifications
+app.include_router(notifications.make_router(current_user))   # campanita de avisos
 import product_reviews
 app.include_router(product_reviews.make_router(current_user))   # estrellas y comentarios
 app.include_router(google_auth.make_router(load_user, public_user))   # inicio de sesión con Google + /api/config

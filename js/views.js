@@ -563,7 +563,7 @@ const VIEWS = {
 /* ---------- Foto de perfil ---------- */
 function avatarHTML(u) { return u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(u.name[0].toUpperCase()); }
 function photoCard(u) {
-  return `<div class="card cfg photo-card"><button type="button" class="avatar avatar-lg" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button><div><strong>Foto de perfil</strong><div class="photo-actions"><button type="button" class="btn btn-sm" data-photo>Subir foto</button><button type="button" class="btn btn-sm" data-photo-rm ${u.photo ? '' : 'hidden'}>Quitar</button></div></div></div>`;
+  return `<div class="card cfg photo-card"><button type="button" class="avatar avatar-lg" data-photo aria-label="Cambiar foto de perfil">${avatarHTML(u)}</button><div><strong>Tu perfil</strong><div class="photo-actions"><input data-myname maxlength="60" value="${esc(u.name || '')}" aria-label="Tu nombre"><button type="button" class="btn btn-sm" data-savename>Guardar nombre</button><button type="button" class="btn btn-sm" data-photo>Subir foto</button><button type="button" class="btn btn-sm" data-photo-rm ${u.photo ? '' : 'hidden'}>Quitar</button></div></div></div>`;
 }
 /* Recorta al centro y reduce a 256 px antes de subirla */
 function squarePhoto(file) {
@@ -592,4 +592,10 @@ document.addEventListener('click', e => {
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
   i.onchange = async () => { try { if (i.files[0]) await savePhoto(await squarePhoto(i.files[0])); } catch (err) { toast(err.message); } };
   i.click();
+});
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-savename]'); if (!b) return;
+  try { state.user.name = (await api('/me/name', { method: 'PUT', body: { name: b.parentElement.querySelector('[data-myname]').value } })).name; toast('Nombre actualizado'); }
+  catch (err) { toast(err.message); }
 });
