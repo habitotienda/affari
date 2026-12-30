@@ -473,7 +473,7 @@ const VIEWS = {
     const drawLogo = () => { lp.innerHTML = dr.logo ? `<img src="${dr.logo}" alt="Logo">` : icon('store', 26); };
     const discard = design.querySelector('[data-discard]');
     const sync = () => {
-      BD.collect(design, dr.theme); bd.hint(); BD.paint(design, dr.theme);
+      BD.collect(design, dr.theme); bd.hint(); BD.paint(design, dr.theme); BDX.record(dr);
       dr.dirty = true; dirty.textContent = 'Cambios sin guardar'; discard.hidden = false; ctl.update({ store: preview() });
     };
     discard.onclick = () => { state.draft = null; refresh(); };
@@ -491,7 +491,7 @@ const VIEWS = {
     };
     if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(stage);
     design.addEventListener('input', e => { if (e.target.id !== 'logoIn' && !e.target.dataset.up) sync(); }); design.addEventListener('change', e => { if (e.target.type === 'radio') sync(); });
-    const bd = BD.bind(design, dr.theme, sync); bd.hint(); BD.paint(design, dr.theme); BD.mediaBind(design, dr.theme, sync, toast);
+    const bd = BD.bind(design, dr.theme, sync); bd.hint(); BD.paint(design, dr.theme); BD.mediaBind(design, dr.theme, sync, toast); BDX.mount(design, dr, sync, refresh, toast, { preview, products: ps });
     design.querySelector('#logoIn').onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try { dr.logo = await imgToData(f, 256, 'image/png'); dr.logoDirty = true; drawLogo(); sync(); } catch (err) { toast(err.message); }

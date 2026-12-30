@@ -79,6 +79,8 @@ function mountStore(el, init) {
       + (t.headColor ? `;--hd:${t.headColor}` : '') + (t.priceColor ? `;--pr:${t.priceColor}` : '') + (t.cardColor ? `;--card:${t.cardColor}` : '');
     Object.assign(root.dataset, { radius: t.radius, cols: t.cols, cardstyle: t.cardStyle, logo: t.logoShape, align: t.heroAlign,
       ratio: t.imgRatio, fit: t.imgFit, density: t.density, desk: t.deskCols || 'auto', title: t.titleSize, desc: t.showDesc ? 'on' : 'off', stock: t.showStock ? 'on' : 'off' });
+    Object.assign(root.dataset, { btn: t.btnShape || 'auto', calign: t.cardAlign || 'left', price: t.priceStyle || 'plain' });
+    sfCustom(root, t.custom);
     sfFx($('[data-fx]'), t);
     const pz = $('[data-pause]'), anim = !!t.patAnimate && t.pattern !== 'none' && t.pattern !== 'grain';
     pz.hidden = !anim; pz.innerHTML = paused ? `${SF_ICON.play}Reanudar fondo` : `${SF_ICON.pause}Pausar fondo`; $('[data-fx]').classList.toggle('paused', paused);

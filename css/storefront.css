@@ -446,3 +446,10 @@
 .sf-actions .sf-add.alt{background:transparent;color:var(--tx);border:2px solid var(--ac)}
 .sf-actions .sf-step{height:46px}
 .sf-nostock{text-align:center;color:var(--mu);font-weight:700}
+
+/* Personalización de botones, texto y precio */
+.sf-shell[data-btn=pill] .sf-add{border-radius:99px}
+.sf-shell[data-btn=square] .sf-add{border-radius:0}
+.sf-shell[data-calign=center] .sf-info{text-align:center}
+.sf-shell[data-calign=center] .sf-row{justify-content:center}
+.sf-shell[data-price=tag] .sf-price{background:var(--ac);color:var(--on);padding:2px 10px;border-radius:99px}

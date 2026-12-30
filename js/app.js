@@ -149,8 +149,8 @@ function showMenu(replace) {
   };
 }
 function openCatalog(id) {
-  useCatalog(id); state.menu = false; state.view = 'catalogo';
-  try { history.pushState(null, '', routeOf('catalogo')); } catch {}
+  useCatalog(id); state.menu = false; state.view = 'dashboard';
+  try { history.pushState(null, '', routeOf('dashboard')); } catch {}
   renderShell(); renderView();
 }
 

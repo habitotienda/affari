@@ -1,7 +1,7 @@
 /* Catálogo · utilidades compartidas (panel + página pública /c/<slug>) */
 const sfEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sfArs = n => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n || 0);
-const SF_DEF = { bg: '#F8FAFC', accent: '#10B981', text: '#0F172A', title: '', description: '', banner: '', font: 'modern', radius: 'round', cols: 2, open: true, delivery: false, optPickup: true, optDelivery: null,
+const SF_DEF = { btnShape: 'auto', cardAlign: 'left', priceStyle: 'plain', custom: {}, bg: '#F8FAFC', accent: '#10B981', text: '#0F172A', title: '', description: '', banner: '', font: 'modern', radius: 'round', cols: 2, open: true, delivery: false, optPickup: true, optDelivery: null,
   pattern: 'none', patColor: '', patOpacity: 24, patAnimate: true, patSpeed: 2, headColor: '', priceColor: '', cardColor: '',
   cardStyle: 'solid', logoShape: 'rounded', heroAlign: 'left', addLabel: 'Agregar', footer: '',
   imgRatio: 'portrait', imgFit: 'cover', density: 'normal', deskCols: 0, titleSize: 'm', showDesc: true, showStock: false,
@@ -14,7 +14,7 @@ function sfModes(t) {
   const m = []; if (pickup) m.push('retiro'); if (ship) m.push('envio');
   return m.length ? m : ['retiro'];
 }
-const SF_FONTS = { modern: '"Affari",system-ui,-apple-system,"Segoe UI",sans-serif', classic: 'Georgia,"Times New Roman",serif', tech: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' };
+const SF_FONTS = { elegant: '"Playfair Display",Georgia,serif', friendly: 'Nunito,system-ui,sans-serif', bold: 'Oswald,"Arial Narrow",sans-serif', modern: '"Affari",system-ui,-apple-system,"Segoe UI",sans-serif', classic: 'Georgia,"Times New Roman",serif', tech: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' };
 
 const sfSvg = (d, s = 18, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 /* Íconos de dos tonos (línea + relleno suave del color de acento) para las formas de entrega */

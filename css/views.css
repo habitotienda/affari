@@ -259,3 +259,8 @@ tr.tk-row{cursor:pointer}tr.tk-row:focus-visible{outline:2px solid var(--primary
 .menu .shortcut small{color:var(--muted)}
 .menu .hint{text-align:center}
 .menu-form{padding:18px}
+
+/* Estilos completos */
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.preset{display:flex;align-items:center;gap:8px;border:1px solid var(--border);background:#fff;border-radius:999px;padding:5px 12px 5px 6px;font-weight:600;cursor:pointer}
+.preset i{width:24px;height:24px;border-radius:50%}

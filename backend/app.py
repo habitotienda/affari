@@ -32,7 +32,7 @@ with db.conn() as _c:
 DEFAULT_TPL = ("Hola {cliente}! Te escribimos de {negocio}. Tenés un saldo pendiente de {saldo}. "
                "¿Cuándo podés acercarte o transferirnos? ¡Gracias!")
 METHODS = ops.PAY_METHODS            # Efectivo, Transferencia, Tarjeta
-DEFAULT_THEME = {"imgRatio": "portrait", "imgFit": "cover", "density": "normal", "deskCols": 0, "titleSize": "m", "showDesc": True, "showStock": False,
+DEFAULT_THEME = {"imgRatio": "portrait", "imgFit": "cover", "density": "normal", "deskCols": 0, "titleSize": "m", "showDesc": True, "showStock": False, "btnShape": "auto", "cardAlign": "left", "priceStyle": "plain", "custom": {},
                  "bg": "#F8FAFC", "accent": "#10B981", "text": "#0F172A", "title": "", "description": "", "banner": "",
                  "font": "modern", "radius": "round", "cols": 2, "open": True, "delivery": False, "optPickup": True, "optDelivery": False,
                  # Editor visual (parte 3)
@@ -72,7 +72,7 @@ def clean_theme(t, old=None):
             o[k] = t[k].lower()
     for k, n in (("title", 80), ("description", 300), ("banner", 140)):
         o[k] = str(t.get(k) or "").strip()[:n]
-    if t.get("font") in ("modern", "classic", "tech"): o["font"] = t["font"]
+    if t.get("font") in ("modern", "classic", "tech", "elegant", "friendly", "bold"): o["font"] = t["font"]
     if t.get("radius") in ("sharp", "round", "industrial"): o["radius"] = t["radius"]
     if t.get("cols") in (1, 2, 3): o["cols"] = t["cols"]          # 3 = lista horizontal
     for k, allowed in (("imgRatio", ("square", "portrait", "landscape")), ("imgFit", ("cover", "contain")),
@@ -108,6 +108,11 @@ def clean_theme(t, old=None):
     old_p = old.get("promos") if isinstance(old.get("promos"), list) else []
     raw_p = t.get("promos") if isinstance(t.get("promos"), list) else []
     o["promos"] = [x for x in (_keep_img(v, _promo_old(v, old_p)) for v in raw_p[:MAX_PROMOS]) if x]
+    for k, ok in (("btnShape", ("auto", "pill", "square")), ("cardAlign", ("left", "center")), ("priceStyle", ("plain", "tag"))):
+        if t.get(k) in ok: o[k] = t[k]
+    cu = t.get("custom") if isinstance(t.get("custom"), dict) else {}      # ajustes «tocando la tienda»: solo claves y valores simples
+    o["custom"] = {k: str(v) for k, v in list(cu.items())[:400]
+                   if re.fullmatch(r"[a-z]{1,10}(-\d{1,9})?\.[a-z]{1,10}", str(k)) and re.fullmatch(r"#[0-9a-fA-F]{6}|-?\d{1,3}|[a-z]{1,12}", str(v))}
     o["addLabel"] = str(t.get("addLabel") or "").strip()[:16] or "Agregar"
     o["footer"] = str(t.get("footer") or "").strip()[:160]
     return o
