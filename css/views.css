@@ -246,6 +246,11 @@ tr.tk-row{cursor:pointer}tr.tk-row:focus-visible{outline:2px solid var(--primary
   .cb{margin-top:8px}
 }
 
-/* Selector de catálogos */
-.cat-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.cat-prods{max-height:220px;overflow:auto;margin-bottom:12px}
+/* Menú de catálogos */
+.menu{min-height:100dvh}
+.menu header{padding:18px 20px;border-bottom:2px solid #0F172A}
+.menu main{display:flex;flex-direction:column;gap:14px;max-width:460px;margin:0 auto;padding:28px 20px}
+.menu-item{min-height:88px;padding:16px 24px;border:2px solid #0F172A;border-radius:20px;background:#fff;color:#0F172A;font:inherit;font-size:1.3rem;font-weight:700;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.menu-item small{display:block;margin-top:4px;font-size:.8rem;font-weight:500}
+.menu-item:disabled{opacity:.5;cursor:default}
+.menu-form{padding:18px}

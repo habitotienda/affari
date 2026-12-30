@@ -97,7 +97,7 @@ function renderAuth(root, onSuccess, startMode = 'login', onBack = null) {
     };
     GoogleAuth.mount($('gsi'), {                                   // botón «Continuar con Google» (solo si el servidor lo tiene configurado)
       text: login ? 'signin_with' : 'signup_with', onError: showErr,
-      onResult: data => data.token ? (Session.save(data.token), onSuccess(data.user)) : GoogleAuth.profileStep($('authForm'), data, u => onSuccess(u, true), draw)
+      onResult: data => data.token ? (Session.save(data.token), onSuccess(data.user)) : GoogleAuth.profileStep($('authForm'), data, onSuccess, draw)
     });
     $('authForm').onsubmit = async ev => {
       ev.preventDefault();
@@ -107,7 +107,7 @@ function renderAuth(root, onSuccess, startMode = 'login', onBack = null) {
         const data = login
           ? await api('/login', { method: 'POST', body: { identifier: $('identifier').value.trim(), password: $('password').value } })
           : await api('/register', { method: 'POST', body: { name: $('name').value.trim(), email: $('email').value.trim(), phone: $('phone').value.trim(), password: $('password').value } });
-        Session.save(data.token); onSuccess(data.user, !login);
+        Session.save(data.token); onSuccess(data.user);
       } catch (e) { showErr(e.message); btn.disabled = false; }
     };
   };

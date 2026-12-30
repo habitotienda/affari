@@ -1,4 +1,4 @@
-"""Registro sin datos del negocio, cupos de catálogos por plan, productos por catálogo y migración de cuentas viejas."""
+"""Registro sin datos del negocio, cupos de catálogos por plan, enlaces y migración de cuentas viejas."""
 import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 os.environ["DATABASE_URL"] = ""
@@ -30,13 +30,10 @@ assert c.get("/api/public/kiosco-ana-2").status_code == 200 and c.get("/api/publ
 
 p = c.post("/api/products", json=dict(name="Yerba", price=10), headers=H); assert p.status_code == 200, p.text
 c.post("/api/products", json=dict(name="Azúcar", price=5), headers=H)
-pid = c.get("/api/products", headers=H).json()
-pid = next(x["id"] for x in pid if x["name"] == "Yerba")
 first = c.get("/api/me", headers=H).json()["catalogs"][0]
-r = c.put(f"/api/catalogs/{first['id']}", json=dict(name="Solo yerba", type="Kiosco", slug="solo-yerba", product_ids=[pid]), headers=H)
+r = c.put(f"/api/catalogs/{first['id']}", json=dict(name="Solo yerba", type="Kiosco", slug="solo-yerba"), headers=H)
 assert r.status_code == 200, r.text
-assert [x["name"] for x in c.get("/api/public/solo-yerba").json()["products"]] == ["Yerba"]
-assert len(c.get("/api/public/kiosco-ana-2").json()["products"]) == 2
+assert len(c.get("/api/public/solo-yerba").json()["products"]) == 2
 assert c.put(f"/api/catalogs/{first['id']}/design", json=dict(theme={"title": "Hola"}), headers=H).status_code == 200
 assert c.get("/api/public/solo-yerba").json()["store"]["theme"]["title"] == "Hola"
 assert c.get("/api/public/kiosco-ana-2").json()["store"]["theme"]["title"] != "Hola"

@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS stores (
   theme TEXT,
   logo TEXT
 );
--- Catálogos públicos (Pro: 2, Negocio: 5). product_ids: NULL = todos los productos; si no, lista JSON de ids.
+-- Catálogos públicos (Pro: 2, Negocio: 5).
 CREATE TABLE IF NOT EXISTS catalogs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
@@ -24,8 +24,7 @@ CREATE TABLE IF NOT EXISTS catalogs (
   type TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
   theme TEXT,
-  logo TEXT,
-  product_ids TEXT
+  logo TEXT
 );
 CREATE TABLE IF NOT EXISTS products (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

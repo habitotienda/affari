@@ -25,7 +25,10 @@ const viewFromHash = () => {
 const initialView = () => { const v = viewFromHash() || 'dashboard'; try { history.replaceState(history.state, '', routeOf(v)); } catch {} return v; };
 window.addEventListener('hashchange', () => {       // botón atrás/adelante, o cambio manual del link
   if (!state.user) return;
-  const v = viewFromHash() || 'dashboard'; if (v !== state.view) go(v, true);
+  if (location.hash === '#/menu' && hasMenu()) { if (!state.menu) showMenu(true); return; }   // «atrás» vuelve al menú
+  const v = viewFromHash() || 'dashboard';
+  if (state.menu) { state.menu = false; state.view = v; renderShell(); renderView(); return; }
+  if (v !== state.view) go(v, true);
 });
 /* ---------- PWA: instalación y Service Worker ---------- */
 const PWA = (() => {
@@ -109,7 +112,48 @@ function setDrawer(open) {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.drawer) setDrawer(false); });
 window.matchMedia('(min-width:901px)').addEventListener('change', e => { if (e.matches) setDrawer(false); });
 
+/* ---------- Menú de catálogos: aparece al entrar o iniciar sesión ---------- */
+const hasMenu = () => (state.user.billing || {}).catalog_limit > 0;     // plan gratis: sin catálogos, entra directo
+function enterApp() {
+  if (hasMenu()) return showMenu(true);
+  state.menu = false; state.view = initialView(); renderShell(); renderView();
+}
+function showMenu(replace) {
+  const u = state.user, cats = u.catalogs || [], full = cats.length >= u.billing.catalog_limit;
+  if (state.stop) state.stop();
+  state.menu = true; state.tk++; state.drawer = false; document.body.classList.remove('no-scroll');
+  if (location.hash !== '#/menu') try { replace ? history.replaceState(history.state, '', '#/menu') : history.pushState(null, '', '#/menu'); } catch {}
+  root.innerHTML = `<div class="menu">
+    <header><div class="brand">${LOGO_SVG}${WORDMARK_SVG}</div></header>
+    <main>${cats.map(c => `<button type="button" class="menu-item" data-cat="${c.id}">${esc(c.name)}${c.paused ? '<small>En pausa por el cupo de tu plan</small>' : ''}</button>`).join('')}
+      <button type="button" class="menu-item" data-new ${full ? 'disabled' : ''}>+ Nuevo catálogo${full ? `<small>Tu plan permite hasta ${u.billing.catalog_limit}</small>` : ''}</button></main></div>`;
+  root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => openCatalog(+b.dataset.cat));
+  const add = root.querySelector('[data-new]');
+  add.onclick = () => {                      // el formulario se abre en el mismo lugar del botón
+    const form = document.createElement('form'); form.className = 'card menu-form';
+    form.innerHTML = `<div class="error hidden" data-err role="alert"></div>
+      ${fld('Nombre del catálogo', '<input id="kn" required maxlength="80" placeholder="Ej: Almacén Don Pepe">', 'kn')}
+      ${fld('Tipo de negocio', `<select id="kt">${BUSINESS_TYPES.map(t => `<option>${t}</option>`).join('')}</select>`, 'kt')}
+      <button class="btn btn-primary btn-block">Crear catálogo</button>`;
+    add.replaceWith(form); form.querySelector('#kn').focus();
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const btn = form.querySelector('button'), known = cats.map(c => c.id); btn.disabled = true;
+      try {
+        state.user = await api('/catalogs', { method: 'POST', body: { name: form.querySelector('#kn').value, type: form.querySelector('#kt').value } });
+        openCatalog(state.user.catalogs.find(c => !known.includes(c.id)).id);
+      } catch (err) { const m = form.querySelector('[data-err]'); m.textContent = err.message; m.classList.remove('hidden'); btn.disabled = false; }
+    };
+  };
+}
+function openCatalog(id) {
+  useCatalog(id); state.menu = false; state.view = 'catalogo';
+  try { history.pushState(null, '', routeOf('catalogo')); } catch {}
+  renderShell(); renderView();
+}
+
 function renderShell() {
+  if (state.menu) return;
   const u = state.user, initial = esc(u.name[0].toUpperCase());
   state.drawer = false; document.body.classList.remove('no-scroll');
   root.innerHTML = `<div class="app">
@@ -134,6 +178,10 @@ function renderShell() {
       `<button type="button" ${id ? `data-tab="${id}"` : ''} class="${label === 'Vender' ? 'sell' : ''}${state.view === id ? ' active' : ''}" ${label === 'Más' ? 'data-more aria-haspopup="true" aria-expanded="false" aria-controls="sidebar"' : ''}>${label === 'Vender' ? `<i>${icon(ic, 26)}</i>` : icon(ic, 22)}${label}</button>`).join('')}</nav></div>`;
   root.querySelector('.app').dataset.page = state.view;
   root.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => go(b.dataset.tab); });
+  if (hasMenu()) root.querySelectorAll('.topbar .brand, .sheet-head .brand').forEach(b => {   // tocar el logo vuelve al menú
+    b.style.cursor = 'pointer';
+    b.onclick = e => { if (e.target.closest('button')) return; if (state.drawerH) { Back.drop(state.drawerH); state.drawerH = null; } showMenu(); };
+  });
   root.querySelector('.tabbar .sell').onclick = () => openSaleModal();
   root.querySelector('.tabbar [data-more]').onclick = () => setDrawer(true);
   root.querySelectorAll('[data-view]').forEach(b => {
@@ -236,7 +284,7 @@ async function boot() {
   }
   if (Session.token) {
     DataStore.prefetch(['/dashboard']);                       // el dashboard baja en paralelo con /me (antes iban uno detrás del otro)
-    try { state.user = await api('/me'); state.view = initialView(); renderShell(); renderView(); warmIdle(); Billing.afterLogin(); return; }
+    try { state.user = await api('/me'); enterApp(); warmIdle(); Billing.afterLogin(); return; }
     catch (e) {
       if (e.status !== 401) {                                 // sin internet o servidor caído: no se cierra la sesión, se ofrece reintentar
         root.innerHTML = `<div class="empty" style="margin:20vh auto;max-width:360px">${esc(e.message)}<br><br><button class="btn btn-primary" id="retry">Reintentar</button></div>`;
@@ -245,8 +293,7 @@ async function boot() {
       Session.clear();
     }
   }
-  const onAuth = (u, isNew) => { state.user = u; if (isNew) history.replaceState(history.state, '', routeOf('catalogo')); state.view = initialView();   // cuenta nueva: directo a crear el catálogo
-    state.catId = null; state.draft = null; renderShell(); renderView(); warmIdle(); Billing.afterLogin(); };
+  const onAuth = u => { state.user = u; state.catId = null; state.draft = null; enterApp(); warmIdle(); Billing.afterLogin(); };
   const showAuth = mode => { window.scrollTo(0, 0); renderAuth(root, onAuth, mode, showLanding); };
   function showLanding() { window.scrollTo(0, 0); GoogleAuth.preload(); renderLanding(root, { onLogin: () => showAuth('login'), onRegister: () => showAuth('register') }); }
   showLanding();

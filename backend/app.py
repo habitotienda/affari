@@ -190,19 +190,12 @@ class StoreIn(BaseModel):
 
 class CatalogIn(BaseModel):
     name: str; type: str = "Otro"; slug: str = ""
-    product_ids: Optional[list[int]] = None      # None = todos los productos
 
 # ---------- Auth ----------
-def parse_ids(raw):
-    try:
-        return None if raw is None else [int(i) for i in json.loads(raw)]
-    except (ValueError, TypeError):
-        return None
-
 def user_catalogs(c, store_id, limit):
     """Si bajó de plan, los catálogos que exceden el cupo quedan en pausa (se conservan los primeros)."""
-    rows = c.execute("SELECT id, name, type, slug, theme, logo, product_ids FROM catalogs WHERE store_id=? ORDER BY id", (store_id,)).fetchall()
-    return [{"id": r["id"], "name": r["name"], "type": r["type"], "slug": r["slug"], "logo": r["logo"], "product_ids": parse_ids(r["product_ids"]),
+    rows = c.execute("SELECT id, name, type, slug, theme, logo FROM catalogs WHERE store_id=? ORDER BY id", (store_id,)).fetchall()
+    return [{"id": r["id"], "name": r["name"], "type": r["type"], "slug": r["slug"], "logo": r["logo"],
              "theme": theme_view(parse_theme(r["theme"]), r["id"]), "paused": i >= limit} for i, r in enumerate(rows)]
 
 def load_user(c, uid, logo=False):
@@ -359,8 +352,7 @@ def catalog_fields(c, d, catalog_id=None):
         raise HTTPException(400, "El enlace solo puede tener letras minúsculas, números y guiones (3 a 40).")
     if c.execute("SELECT 1 FROM catalogs WHERE slug=? AND id IS NOT ?", (slug, catalog_id)).fetchone():
         raise HTTPException(409, "Ese enlace ya está en uso. Probá con otro.")
-    ids = None if d.product_ids is None else json.dumps(sorted(set(d.product_ids)))
-    return name, d.type.strip()[:40] or "Otro", slug, ids
+    return name, d.type.strip()[:40] or "Otro", slug
 
 def own_catalog(c, u, cid):
     r = c.execute("SELECT id, theme FROM catalogs WHERE id=? AND store_id=?", (cid, u["store_id"])).fetchone()
@@ -380,8 +372,8 @@ def create_catalog(d: CatalogIn, u=Depends(current_user)):
         n = c.execute("SELECT COUNT(*) FROM catalogs WHERE store_id=?", (u["store_id"],)).fetchone()[0]
         if n >= limit:
             raise HTTPException(402, f"Tu plan permite hasta {limit} catálogos.")
-        name, kind, slug, ids = catalog_fields(c, d)
-        c.execute("INSERT INTO catalogs(store_id,name,type,slug,product_ids) VALUES (?,?,?,?,?)", (u["store_id"], name, kind, slug, ids))
+        name, kind, slug = catalog_fields(c, d)
+        c.execute("INSERT INTO catalogs(store_id,name,type,slug) VALUES (?,?,?,?)", (u["store_id"], name, kind, slug))
         if n == 0:                                 # el primer catálogo le pone nombre y rubro al negocio, si todavía no los eligió
             c.execute("UPDATE stores SET name=?, type=? WHERE id=? AND name=? AND type='Otro'", (name, kind, u["store_id"], u["name"]))
         return fresh_user(c, u)
@@ -390,8 +382,8 @@ def create_catalog(d: CatalogIn, u=Depends(current_user)):
 def update_catalog(cid: int, d: CatalogIn, u=Depends(current_user)):
     with db.conn() as c:
         own_catalog(c, u, cid)
-        name, kind, slug, ids = catalog_fields(c, d, cid)
-        c.execute("UPDATE catalogs SET name=?, type=?, slug=?, product_ids=? WHERE id=?", (name, kind, slug, ids, cid))
+        name, kind, slug = catalog_fields(c, d, cid)
+        c.execute("UPDATE catalogs SET name=?, type=?, slug=? WHERE id=?", (name, kind, slug, cid))
         return fresh_user(c, u)
 
 @app.delete("/api/catalogs/{cid}")
@@ -984,7 +976,7 @@ def report_export(fmt: str, date_from: Optional[str] = Query(None, alias="from")
 
 # ---------- Catálogo público (sin login) ----------
 def find_catalog(c, slug):
-    s = c.execute("""SELECT k.id, k.store_id, k.name, k.type, k.theme, k.logo, k.product_ids, s.hours, u.phone
+    s = c.execute("""SELECT k.id, k.store_id, k.name, k.type, k.theme, k.logo, s.hours, u.phone
                        FROM catalogs k JOIN stores s ON s.id = k.store_id JOIN users u ON u.id = s.user_id WHERE k.slug=?""", (slug,)).fetchone()
     if not s:
         raise HTTPException(404, "Este catálogo no existe.")
@@ -1000,10 +992,6 @@ def public_catalog(slug: str):
         if not ob or not billing.allows(ob, "catalog") or rank > ob["catalog_limit"]:
             raise HTTPException(404, "Este catálogo no está disponible por ahora.")      # plan gratis o fuera del cupo: se apaga
         prods = c.execute(f"SELECT id,name,description,price,stock,category,img_n,img_v,{IMG_URLS_SQL} FROM products WHERE store_id=? AND active=1 ORDER BY name COLLATE NOCASE", (sid,)).fetchall()
-    ids = parse_ids(s["product_ids"])
-    if ids is not None:
-        chosen = set(ids)
-        prods = [p for p in prods if p["id"] in chosen]
     _warm_store(sid)
     return {"server_now": int(time.time() * 1000),        # hora del servidor: el navegador corrige un reloj mal puesto al calcular «Abierto ahora»
             "store": {"name": s["name"], "type": s["type"], "phone": s["phone"], "logo": s["logo"], "hours": hrs.parse_hours(s["hours"]), "theme": theme_view(parse_theme(s["theme"]), s["id"])},
