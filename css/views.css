@@ -246,11 +246,16 @@ tr.tk-row{cursor:pointer}tr.tk-row:focus-visible{outline:2px solid var(--primary
   .cb{margin-top:8px}
 }
 
-/* Menú de catálogos */
+/* Menú de catálogos: usa las tarjetas, botones y colores del resto de la app */
 .menu{min-height:100dvh}
-.menu header{padding:18px 20px;border-bottom:2px solid #0F172A}
-.menu main{display:flex;flex-direction:column;gap:14px;max-width:460px;margin:0 auto;padding:28px 20px}
-.menu-item{min-height:88px;padding:16px 24px;border:2px solid #0F172A;border-radius:20px;background:#fff;color:#0F172A;font:inherit;font-size:1.3rem;font-weight:700;text-align:left;cursor:pointer;overflow-wrap:anywhere}
-.menu-item small{display:block;margin-top:4px;font-size:.8rem;font-weight:500}
-.menu-item:disabled{opacity:.5;cursor:default}
+.menu-top{background:var(--pine);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 20px 16px}
+.menu-top .brand{color:#fff;margin:0;padding:0}
+.menu-top .logo-mark path[fill="#0F172A"]{fill:#fff;stroke:#fff}
+.menu main{display:flex;flex-direction:column;gap:12px;max-width:520px;margin:0 auto;padding:24px 16px}
+.menu .page-head{margin-bottom:6px}
+.menu .shortcut{width:100%;min-height:76px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.menu .shortcut>span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.menu .shortcut strong{font-size:16px}
+.menu .shortcut small{color:var(--muted)}
+.menu .hint{text-align:center}
 .menu-form{padding:18px}
