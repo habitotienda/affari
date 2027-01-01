@@ -33,10 +33,20 @@ async function aiPrepareImage(file) {
   throw new Error('Esa foto es demasiado pesada. Probá con otra.');
 }
 
+/* Barra de uso: muestra lo que queda. Verde, ámbar con 30% o menos y roja con 10% o menos */
+const cbWave = color => `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M0 14C20 4 40 4 60 14S100 24 120 14V40H0z" fill="${color}"/></svg>`).replace(/'/g, '%27')}')`;
+function cbMeter(used) {
+  const left = Math.max(0, 100 - used);
+  const [color, note] = !left ? ['#d13b3b', 'Vuelve a llenarse a la medianoche.'] : left <= 10 ? ['#d13b3b', 'Queda muy poco por hoy.']
+    : left <= 30 ? ['#c77700', 'Se renueva a la medianoche.'] : ['#0f7a5c', 'Se renueva a la medianoche.'];
+  return `<div style="--u:${color};display:grid;gap:10px"><div class="cb-u-top"><strong>Uso de hoy</strong><b>${left}% disponible</b></div>
+    <div class="cb-wave" role="meter" aria-label="Uso disponible hoy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${left}"><i style="width:${left}%;--w:${cbWave(color)}"></i></div><small>${note}</small></div>`;
+}
+
 VIEWS.asistente = async function (el) {
   const KEY = 'affari_byok';
   let key = sessionStorage.getItem(KEY) || '', history = [], images = [], busy = false, model = 'auto';
-  el.innerHTML = `<header class="page-head"><h1>Asistente IA</h1><button type="button" class="btn btn-sm" data-toggle>Panel</button></header>
+  el.innerHTML = `<header class="cb-hero"><i class="cb-logo" role="img" aria-label="Logo del asistente"></i><div><h1>Affi</h1><p><b></b> Tu asistente de Affari</p></div><button type="button" data-toggle aria-label="Panel de configuración">${cbIcon('sliders')}</button></header>
   <section class="card cb-panel" data-panel hidden>
     <label>Tu API key <span class="pill-stock" data-prov hidden></span></label>
     <div class="cb-row"><input type="password" data-key placeholder="gsk_… AIza… sk-…" autocomplete="off" aria-label="Tu API key"><button type="button" class="btn btn-sm" data-show>Mostrar</button></div>
@@ -45,21 +55,23 @@ VIEWS.asistente = async function (el) {
     <label>Modelo<select data-model></select></label>
   </section>
   <section class="card cb-usage" data-usage></section>
-  <section class="card cb-chat"><div class="cb-log" data-log aria-live="polite"><div class="cb-bot">Hola. Preguntame algo o escribí «Agregá 10 remeras a $5000». También podés mandar fotos.</div></div>
-    <details><summary>🔌 Conectores</summary><div class="cb-row" data-conn></div></details>
+  <section class="card cb-chat"><div class="cb-log" data-log aria-live="polite"><div class="cb-welcome"><i class="cb-logo"></i><h2>Hola, soy Affi</h2><p>Preguntame algo, cargá productos o mandame una foto.</p>
+      <div class="cb-chips"><button type="button" data-q="Agregá 10 remeras a $5000">Cargar un producto</button><button type="button" data-q="¿Cómo puedo vender más esta semana?">Vender más</button><button type="button" data-q="Escribí un texto para promocionar una oferta">Crear una promo</button></div></div></div>
+    <details><summary>Conectores</summary><div class="cb-grid" data-conn></div></details>
     <div class="cb-files" data-files></div>
-    <label class="cb-mode"><input type="checkbox" data-product> Añadir producto</label>
-    <div class="cb-row"><label class="btn btn-sm">📷<input type="file" accept="image/*" multiple hidden data-file></label>
-      <textarea data-text rows="2" maxlength="500" placeholder="Escribí tu mensaje" aria-label="Mensaje"></textarea><button type="button" class="btn btn-primary" data-send>Enviar</button></div></section>`;
+    <label class="cb-mode"><input type="checkbox" data-product><span>${cbIcon('plus')} Añadir producto · no gasta tu límite</span></label>
+    <div class="cb-row cb-composer"><label class="cb-round" aria-label="Adjuntar foto">${cbIcon('camera')}<input type="file" accept="image/*" multiple hidden data-file></label>
+      <textarea data-text rows="1" maxlength="500" placeholder="Escribí tu mensaje" aria-label="Mensaje"></textarea><button type="button" class="cb-round cb-send" data-send aria-label="Enviar">${cbIcon('send')}</button></div></section>`;
   // La app dibuja en un contenedor temporal y después mueve los nodos: se guardan las referencias ahora
   const refs = {};
   el.querySelectorAll('*').forEach(node => Object.keys(node.dataset).forEach(k => { refs[k] = node; }));
   const $ = s => refs[s], n = v => v.toLocaleString('es-AR');
-  const meter = (used, max, what) => `<div><span>${n(used)} / ${n(max)} ${what} hoy</span><progress max="${max || 1}" value="${used}"></progress></div>`;
-  const paintUsage = (u, own) => {
+  const paintUsage = (u, own) => {     // en porcentaje: no hace falta saber qué es un token
+    const pct = !u.tokens || u.tokens - u.tokens_used < 200 ? 100 : Math.round(u.tokens_used / u.tokens * 100);
     $('usage').innerHTML = `<strong>Plan ${esc(u.label)}</strong>` + (own
-      ? `<span>Ilimitado (tu API key) · ${n(u.own_messages)} mensajes y ${n(u.own_tokens)} tokens hoy</span>`
-      : meter(u.messages_used, u.msgs, 'mensajes') + meter(u.tokens_used, u.tokens, 'tokens'));
+      ? '<span>Uso ilimitado con tu API key</span>'
+      : u.tokens ? cbMeter(pct)
+      : '<span>Tu plan no incluye uso de IA. Podés conectar tu API key.</span>');
   };
   let own = false;
   const load = async () => {
@@ -79,11 +91,11 @@ VIEWS.asistente = async function (el) {
     const message = $('text').value.trim();
     if (busy || (!message && !images.length)) return;
     busy = true; $('send').disabled = true;
-    const mine = say('cb-me', esc(message || '📷 Foto')), wait = say('cb-bot', 'Pensando…');
+    const mine = say('cb-me', esc(message || 'Foto')), wait = say('cb-bot', '<span class="cb-typing" role="status" aria-label="Pensando"><i></i><i></i><i></i></span>');
     try {
       const r = await api('/chat', { method: 'POST', timeout: 120000, body: { message, images, history, model, key, product: $('product').checked } });
       wait.innerHTML = aiFmt(r.reply) + (r.actions || []).map(a => `<div class="pill-stock ${a.ok ? '' : 'pill-off'}">${esc(a.text)}</div>`).join('') +
-        `<small>${r.cached ? 'Caché (0 tokens)' : esc(r.model)}</small>`;
+        `<small>${r.cached ? 'Respuesta guardada · no gasta uso' : esc(r.model)}${r.product ? ' · no gasta tu límite' : ''}</small>`;
       history = [...history, { role: 'user', content: message || 'Foto' }, { role: 'assistant', content: r.reply.slice(0, 500) }].slice(-4);
       $('text').value = ''; images = []; $('product').checked = false; files(); paintUsage(r.usage, own);
     } catch (err) { wait.textContent = err.message; mine.classList.add('cb-failed'); }
@@ -115,6 +127,8 @@ VIEWS.asistente = async function (el) {
   };
   $('model').onchange = () => { model = $('model').value; };
   assistantConnectors($('conn'), say);
+  $('conn').parentElement.open = matchMedia('(min-width:1001px)').matches;
+  $('log').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { $('text').value = b.dataset.q; $('text').focus(); } };
   $('send').onclick = send;
   $('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };
   $('file').onchange = async e => {

@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS user_api_keys (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   provider TEXT NOT NULL, encrypted_key TEXT NOT NULL, updated_at TEXT NOT NULL);
+ALTER TABLE user_usage ADD COLUMN IF NOT EXISTS product_adds INTEGER NOT NULL DEFAULT 0;
 -- RLS sin políticas: las claves públicas (anon) no pueden leer nada; solo el servidor.
 ALTER TABLE chat_cache ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_usage ENABLE ROW LEVEL SECURITY;

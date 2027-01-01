@@ -1,4 +1,5 @@
 """Avisos dentro de la app: opiniones sobre tus productos y novedades de Affari."""
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 import database as db
@@ -21,7 +22,10 @@ def make_router(current_user):
             rows = c.execute("""SELECT r.stars, r.comment, r.created_at, p.name AS product, w.name AS who
                                 FROM reviews r JOIN products p ON p.id=r.product_id JOIN users w ON w.id=r.user_id
                                 WHERE p.store_id=? ORDER BY r.created_at DESC LIMIT 30""", (u["store_id"],)).fetchall()
+            now = (datetime.now(timezone.utc) - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")     # la agenda usa hora argentina
+            due = c.execute("SELECT text, due FROM assistant_items WHERE user_id=? AND kind='agenda' AND done=0 AND due<>'' AND due<=? ORDER BY due DESC LIMIT 20", (u["id"], now)).fetchall()
         items = [{"at": str(r["created_at"]), "title": f'{r["who"]} valoró {r["product"]}', "text": f'{r["stars"]:g} ★ {r["comment"]}'.strip()} for r in rows]
+        items += [{"at": (datetime.strptime(d["due"], "%Y-%m-%dT%H:%M") + timedelta(hours=3)).strftime("%Y-%m-%d %H:%M:%S"), "title": "Recordatorio de tu agenda", "text": d["text"]} for d in due]
         items += [{"at": a, "title": t, "text": x} for a, t, x in NEWS]
         items.sort(key=lambda i: i["at"], reverse=True)
         for i in items:

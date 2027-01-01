@@ -132,6 +132,9 @@ class ChatIn(BaseModel):
     message: str = ""; images: list[str] = []; history: list[Msg] = []
     model: str = "auto"; key: str = ""; product: bool = False
 
+class ItemIn(BaseModel):
+    kind: str; text: str = ""; due: str = ""
+
 class KeyIn(BaseModel):
     key: str = ""; save: bool = False
 
@@ -197,6 +200,33 @@ def make_router(current_user):
             c.execute("DELETE FROM user_api_keys WHERE user_id=?", (u["id"],))
         return {"ok": True}
 
+    @R.post("/items/list")
+    def items(d: ItemIn, u=Depends(current_user)):
+        with db.conn() as c:
+            rows = c.execute("SELECT id, text, due, done FROM assistant_items WHERE user_id=? AND kind=? ORDER BY done, due, id DESC LIMIT 100", (u["id"], d.kind)).fetchall()
+        return [dict(r) for r in rows]
+
+    @R.post("/items")
+    def add_item(d: ItemIn, u=Depends(current_user)):
+        text = d.text.strip()[:1000]
+        if d.kind not in ("agenda", "nota") or not text or (d.due and not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$", d.due)):
+            raise HTTPException(400, "Completá el texto y la fecha.")
+        with db.conn() as c:
+            c.execute("INSERT INTO assistant_items(user_id,kind,text,due) VALUES (?,?,?,?)", (u["id"], d.kind, text, d.due))
+        return {"ok": True}
+
+    @R.post("/items/{item_id}/done")
+    def done_item(item_id: int, u=Depends(current_user)):
+        with db.conn() as c:
+            c.execute("UPDATE assistant_items SET done = 1 - done WHERE id=? AND user_id=?", (item_id, u["id"]))
+        return {"ok": True}
+
+    @R.delete("/items/{item_id}")
+    def delete_item(item_id: int, u=Depends(current_user)):
+        with db.conn() as c:
+            c.execute("DELETE FROM assistant_items WHERE id=? AND user_id=?", (item_id, u["id"]))
+        return {"ok": True}
+
     @R.post("")
     def chat(d: ChatIn, u=Depends(current_user)):
         text = d.message.strip()
@@ -221,13 +251,19 @@ def make_router(current_user):
         msgs.append({"role": "user", "content": text or "Cargá el producto de la foto."})
         system = PRODUCT_SYSTEM if product else SYSTEM
         max_out = MAX_OUT_PRODUCT if product else MAX_OUT
-        if not own:
+        if not own and product:     # no cuenta como pregunta ni descuenta tokens
+            with db.conn() as c:
+                ok = plan["tiers"] and c.execute("UPDATE user_usage SET product_adds=product_adds+1 WHERE user_id=? AND date=? AND product_adds<?",
+                                                 (u["id"], today(), PRODUCT_DAILY)).rowcount
+            if not ok:
+                raise HTTPException(429, "Llegaste al tope diario de altas con IA. Podés cargarlos a mano en Stock o usar tu API key.")
+        elif not own:
             estimate = (len(system) + sum(len(m["content"]) for m in msgs)) // 3 + 800 * len(d.images)
             max_out = min(max_out, info["tokens"] - info["tokens_used"] - estimate)
-            with db.conn() as c:       # reserva atómica del mensaje
+            with db.conn() as c:       # comprueba el uso disponible y cuenta el mensaje (solo informativo)
                 ok = max_out >= (250 if product else 60) and c.execute(
-                    "UPDATE user_usage SET messages_used=messages_used+1, plan=? WHERE user_id=? AND date=? AND messages_used<? AND tokens_used<?",
-                    (info["plan"], u["id"], today(), plan["msgs"], plan["tokens"])).rowcount
+                    "UPDATE user_usage SET messages_used=messages_used+1, plan=? WHERE user_id=? AND date=? AND tokens_used<?",
+                    (info["plan"], u["id"], today(), plan["tokens"])).rowcount
             if not ok:
                 raise HTTPException(429, "Llegaste al límite diario de tu plan. Podés conectar tu propia API key.")
         options = []
@@ -235,14 +271,16 @@ def make_router(current_user):
             if not prov:
                 continue
             try:
-                options += [(key, m) for m in models(key, prov) if (own or m["tier"] in plan["tiers"]) and d.model in ("auto", m["id"])]
+                options += [(key, m) for m in models(key, prov) if (own or m["tier"] in plan["tiers"]) and (product or d.model in ("auto", m["id"]))]
             except (requests.RequestException, KeyError, ValueError):
                 continue
-        if d.model == "auto":          # reparte el fallback entre claves antes que entre modelos de una misma clave
+        if product:                     # siempre el menos potente; los demás solo si ese falla (p. ej. no ve fotos)
+            options.sort(key=lambda o: (["light", "standard", "premium"].index(o[1]["tier"]), o[1]["isPaid"]))
+        elif d.model == "auto":          # reparte el fallback entre claves antes que entre modelos de una misma clave
             seen = {}
             ranked = [(seen.setdefault(k, []).append(m) or len(seen[k]), i, k, m) for i, (k, m) in enumerate(options)]
             options = [(k, m) for _, _, k, m in sorted(ranked, key=lambda x: x[:2])]
-        for key, m in options[: (3 if own else plan["tries"])]:
+        for key, m in options[: (4 if product else 3 if own else plan["tries"])]:
             try:
                 reply, used = call(key, m["provider"], m["model"], system, msgs, max_out, d.images)
                 break
@@ -251,11 +289,13 @@ def make_router(current_user):
         else:
             if not own:
                 with db.conn() as c:
-                    c.execute("UPDATE user_usage SET messages_used=messages_used-1 WHERE user_id=? AND date=?", (u["id"], today()))
+                    col = "product_adds" if product else "messages_used"
+                    c.execute(f"UPDATE user_usage SET {col}={col}-1 WHERE user_id=? AND date=?", (u["id"], today()))
             raise HTTPException(502, "Tu clave no respondió con ese modelo." if own else "No hay un modelo disponible ahora. Probá en unos minutos.")
         cols = ("own_messages=own_messages+1, own_tokens=own_tokens+?" if own else "tokens_used=tokens_used+?")
         with db.conn() as c:
-            c.execute(f"UPDATE user_usage SET {cols} WHERE user_id=? AND date=?", (used, u["id"], today()))
+            if not product:
+                c.execute(f"UPDATE user_usage SET {cols} WHERE user_id=? AND date=?", (used, u["id"], today()))
             if general and not own:
                 c.execute("INSERT INTO chat_cache(normalized_question,answer,model_used) VALUES (?,?,?) ON CONFLICT(normalized_question) DO NOTHING", (q, reply, m["model"]))
         actions = []
@@ -263,6 +303,6 @@ def make_router(current_user):
             reply, actions = add_products(u, reply, d.images)
         with db.conn() as c:
             info = usage(c, u)
-        return {"reply": reply, "cached": False, "model": m["model"], "actions": actions, "usage": info}
+        return {"reply": reply, "cached": False, "product": product, "model": m["model"], "actions": actions, "usage": info}
 
     return R

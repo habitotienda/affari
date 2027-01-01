@@ -89,7 +89,7 @@ def t_create_product(c, sid, a, imgs):
         raise ToolError("Falta el nombre del producto.")
     dup = c.execute("SELECT id, stock FROM products WHERE store_id=? AND lower(name)=?", (sid, name.lower())).fetchone()
     if dup:
-        raise ToolError(f"Ya existe «{name}» (id {dup['id']}, stock {dup['stock']}). Usá adjust_stock o update_product en vez de crearlo de nuevo.")
+        raise ToolError(f"Ya existe «{name}» (id {dup['id']}, stock {dup['stock']}). Para cambiar su stock o precio, editalo en Stock.")
     price = _num(a["price"], "price") if a.get("price") is not None else 0
     cost = _num(a["cost"], "cost") if a.get("cost") is not None else 0
     stock = _int(a.get("stock", 0), "stock")
