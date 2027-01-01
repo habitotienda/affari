@@ -222,15 +222,28 @@ CREATE TABLE IF NOT EXISTS user_api_keys (
   user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   provider TEXT NOT NULL, encrypted_key TEXT NOT NULL, updated_at TEXT NOT NULL);
 
--- Conexión de cada usuario con Canva (tokens cifrados)
-CREATE TABLE IF NOT EXISTS canva_accounts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-  data TEXT NOT NULL);
 
 -- Tabla de la antigua agenda (se conserva para no borrar datos)
 CREATE TABLE IF NOT EXISTS assistant_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind TEXT NOT NULL, text TEXT NOT NULL, due TEXT NOT NULL DEFAULT '', done INTEGER NOT NULL DEFAULT 0
+);
+
+-- Permisos dados a Claude o ChatGPT (servidor MCP). Solo se guardan huellas de los tokens.
+CREATE TABLE IF NOT EXISTS mcp_grants (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client TEXT NOT NULL,
+  code_hash TEXT NOT NULL DEFAULT '', code_expires INTEGER NOT NULL DEFAULT 0, challenge TEXT NOT NULL DEFAULT '', redirect_uri TEXT NOT NULL DEFAULT '',
+  access_hash TEXT NOT NULL DEFAULT '', access_expires INTEGER NOT NULL DEFAULT 0,
+  refresh_hash TEXT NOT NULL DEFAULT '', refresh_expires INTEGER NOT NULL DEFAULT 0
+);
+
+-- Negocios extra (otras cuentas) sumados a un mismo conector MCP
+CREATE TABLE IF NOT EXISTS mcp_accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  grant_id INTEGER NOT NULL REFERENCES mcp_grants(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  UNIQUE (grant_id, user_id)
 );

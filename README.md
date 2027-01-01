@@ -178,12 +178,10 @@ falta implementar `request_cae()` en `backend/afip.py` (WSAA + WSFE) con el cert
 - **Al tocar el producto** (nombre o foto): el detalle muestra al instante la miniatura (ya en caché) y la reemplaza por la foto completa (`sfFull`) cuando termina de bajar; el visor ampliado también usa la completa. Las demás fotos del detalle salen como miniaturas de 640 px.
 - Solo toca el frontend: no se leen ni escriben tablas de Supabase.
 
-## Conector Canva del asistente
-1. En el Developer Portal de Canva creá una integración (pide activar la verificación en dos pasos).
-2. Permisos: `asset:read`, `asset:write`, `design:content:write`.
-3. URL de retorno: `https://TU-APP.onrender.com/api/canva/callback` (en local: `http://127.0.0.1:8000/api/canva/callback`, y abrí la app en `127.0.0.1`, no en `localhost`).
-4. En el servidor cargá `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET` y `APP_BASE_URL` (sin barra final).
-5. En Asistente → Conectores tocá **Conectar** y pedí: «Creá en Canva una historia para <producto>».
 
-El mensaje tiene que decir «Canva». Se crea el diseño con su tamaño, título y la foto del producto; el texto lo agregás en Canva.
-Para que lo usen cuentas de otras personas, Canva exige revisar y aprobar la integración.
+## Usar Affari desde Claude o ChatGPT (MCP)
+Dirección: `https://TU-APP/mcp` (también aparece en Asistente → «Usar Affari desde Claude o ChatGPT»).
+- Claude: Configuración → Conectores → Agregar conector personalizado.
+- ChatGPT: activá el modo desarrollador en Apps y conectores, y creá una app con autenticación OAuth.
+
+La app debe estar publicada con HTTPS; conviene definir `APP_BASE_URL`. Para quitar el permiso: «Desconectar».

@@ -105,6 +105,36 @@
     if (api.mode() === 'mobile') api.closeSheet();                 // en celular, mostrar el resultado
   }
 
+  /* ---------------------------------------- placa pedida desde el asistente */
+  Studio.use(async (api) => {
+    const d = window.affiDesign; if (!d) return;
+    window.affiDesign = null;
+    try {
+      api.setFormat({ historia: 'story', banner: 'landscape', cartel: 'portrait' }[d.format] || 'square');
+      await warm();
+      const p = d.product ? (await window.api('/products')).find(x => x.name.toLowerCase() === d.product.toLowerCase()) : null;
+      const { w, h } = api.size(), u = unit(w, h), fc = api.canvas(), money = n => '$' + Number(n).toLocaleString('es-AR');
+      const txt = (s, y, size, fill, o = {}) => s && fc.add(T(s, { left: w / 2, top: h * y, fontSize: size * u, fill, width: w * .86, ...o }));
+      kit.applyBg(api, { type: 'solid', color: '#0B2A20' });
+      txt(d.title || 'OFERTA', .1, 76, '#8AF0C2');
+      const src = p && p.images && p.images[0];
+      if (src) await new Promise(done => F().Image.fromURL(src, img => {
+        if (img && img.width && !api.canvas().disposed) {
+          img.set({ left: w / 2, top: h * .42, originX: 'center', originY: 'center' });
+          img.scale(Math.min(w * .75 / img.width, h * .46 / img.height)); fc.add(img);
+        }
+        done();
+      }, src.startsWith('data:') ? {} : { crossOrigin: 'anonymous' }));
+      if (p) {
+        txt(p.name, src ? .72 : .36, src ? 60 : 96, '#FFFFFF');
+        if (p.promo_on) txt(money(p.price), src ? .79 : .47, 46, '#94A3B8', { linethrough: true });
+        txt(money(p.promo_on ? p.promo_price : p.price), src ? .86 : .6, src ? 130 : 220, '#34D399');
+      }
+      txt(d.text, p ? .95 : .5, p ? 34 : 64, '#E2F5EC');
+      fc.requestRenderAll(); api.emit('template', { id: 'affi' });
+    } catch (e) { console.warn('[Studio] placa de Affi', e); api.toast('No pude armar la placa. Probá con una plantilla.'); }
+  });
+
   /* ---------------------------------------------------------- miniaturas */
   async function thumbs(api) {
     await warm();

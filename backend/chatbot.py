@@ -5,7 +5,7 @@ import requests
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from cryptography.fernet import Fernet, InvalidToken
-import database as db, billing, ai_agent, canva
+import database as db, billing, ai_agent, studio_design
 from chat_config import *
 
 PREFIXES = [("sk-or-", "openrouter"), ("sk-ant-", "anthropic"), ("gsk_", "groq"), ("AIza", "google"), ("AQ.", "google"), ("csk-", "cerebras"),
@@ -241,11 +241,7 @@ def make_router(current_user):
         if not ai_agent.rate_ok(u["store_id"]):
             raise HTTPException(429, "Vas muy rápido: esperá unos minutos.")
         q = normalize(text)
-        design = bool(re.search(r"\bcanva\b", q))      # pedido para el conector: tiene prioridad sobre el alta de productos
-        if design and not canva.connected(u["id"]):
-            with db.conn() as c:
-                info = usage(c, u)
-            return {"reply": "Primero conectá tu cuenta de Canva desde «Conectores».", "cached": False, "model": "Affari", "actions": [], "usage": info}
+        design = studio_design.wants(q)
         product = not design and (d.product or is_product(text, d.images))
         general = not design and not product and len(q.split()) >= 3 and not PERSONAL.search(q)
         with db.conn() as c:
@@ -260,7 +256,7 @@ def make_router(current_user):
         msgs.append({"role": "user", "content": text or "Cargá el producto de la foto."})
         system = PRODUCT_SYSTEM if product else SYSTEM
         if design:
-            system = canva.SYSTEM.format(products=json.dumps(canva.product_names(u["store_id"]), ensure_ascii=False))
+            system = studio_design.SYSTEM.format(products=json.dumps(studio_design.product_names(u["store_id"]), ensure_ascii=False))
         max_out = MAX_OUT_PRODUCT if product else MAX_OUT
         if not own and product:     # no cuenta como pregunta ni descuenta tokens
             with db.conn() as c:
@@ -313,7 +309,7 @@ def make_router(current_user):
         if product:
             reply, actions = add_products(u, reply, d.images)
         elif design:
-            reply, actions = canva.create_from_reply(u, reply)
+            reply, actions = studio_design.from_reply(reply)
         with db.conn() as c:
             info = usage(c, u)
         return {"reply": reply, "cached": False, "product": product, "model": m["model"], "actions": actions, "usage": info}

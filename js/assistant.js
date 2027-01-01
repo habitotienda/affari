@@ -7,29 +7,6 @@ const CB_ICONS = {
 };
 const cbIcon = n => `<svg class="cb-ic" viewBox="0 0 24 24" aria-hidden="true">${CB_ICONS[n]}</svg>`;
 
-/* Conector Canva: conectar y desconectar la cuenta. Los diseños se piden por el chat */
-async function canvaConnector(box) {
-  const back = new URLSearchParams(location.search).get('canva');
-  if (back) {
-    toast(back === 'ok' ? 'Canva conectado' : 'No se pudo conectar con Canva');
-    history.replaceState(history.state, '', location.pathname + location.hash);
-  }
-  const paint = async () => {
-    const s = await api('/canva/status');
-    const note = !s.configured ? 'Falta configurarlo en el servidor' : s.connected ? 'Conectado · pedí: «Creá en Canva un post de…»' : 'Creá diseños en tu cuenta desde el chat';
-    box.innerHTML = `<div class="cb-canva"><span><b>Canva</b><small>${note}</small></span>${s.configured ? `<button type="button" class="btn btn-sm${s.connected ? '' : ' btn-primary'}">${s.connected ? 'Desconectar' : 'Conectar'}</button>` : ''}</div>`;
-    const b = box.querySelector('button');
-    if (b) b.onclick = async () => {
-      b.disabled = true;
-      try {
-        if (s.connected) { await api('/canva', { method: 'DELETE' }); await paint(); }
-        else location.href = (await api('/canva/connect', { method: 'POST', body: {} })).url;
-      } catch (err) { toast(err.message); b.disabled = false; }
-    };
-  };
-  try { await paint(); } catch (err) { box.textContent = err.message; }
-}
-
 function aiFmt(text) {
   const lines = esc(text).split('\n'), out = []; let list = false;
   for (const raw of lines) {
@@ -88,8 +65,9 @@ VIEWS.asistente = async function (el) {
   </section>
   <section class="card cb-usage" data-usage></section>
   <section class="card cb-chat"><div class="cb-log" data-log aria-live="polite"><div class="cb-welcome"><i class="cb-logo"></i><h2>Hola, soy Affi</h2><p>Preguntame algo, cargá productos o mandame una foto.</p>
-      <div class="cb-chips"><button type="button" data-q="Agregá 10 remeras a $5000">Cargar un producto</button><button type="button" data-q="¿Cómo puedo vender más esta semana?">Vender más</button><button type="button" data-q="Escribí un texto para promocionar una oferta">Crear una promo</button></div></div></div>
-    <details><summary>Conectores</summary><div data-conn></div></details>
+      <div class="cb-chips"><button type="button" data-q="Agregá 10 remeras a $5000">Cargar un producto</button><button type="button" data-q="¿Cómo puedo vender más esta semana?">Vender más</button><button type="button" data-q="Diseñá una historia para mi oferta">Diseñar una placa</button></div></div></div>
+    <button type="button" class="btn btn-sm" data-studio>Abrir Estudio de Diseño</button>
+    <details><summary>Usar Affari desde Claude o ChatGPT</summary><div data-mcp></div></details>
     <div class="cb-files" data-files></div>
     <label class="cb-mode"><input type="checkbox" data-product><span>${cbIcon('plus')} Añadir producto · no gasta tu límite</span></label>
     <div class="cb-row cb-composer"><label class="cb-round" aria-label="Adjuntar foto">${cbIcon('camera')}<input type="file" accept="image/*" multiple hidden data-file></label>
@@ -126,8 +104,10 @@ VIEWS.asistente = async function (el) {
     const mine = say('cb-me', esc(message || 'Foto')), wait = say('cb-bot', '<span class="cb-typing" role="status" aria-label="Pensando"><i></i><i></i><i></i></span>');
     try {
       const r = await api('/chat', { method: 'POST', timeout: 120000, body: { message, images, history, model, key, product: $('product').checked } });
-      wait.innerHTML = aiFmt(r.reply) + (r.actions || []).map(a => a.url ? `<a class="btn btn-sm" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.text)}</a>` : `<div class="pill-stock ${a.ok ? '' : 'pill-off'}">${esc(a.text)}</div>`).join('') +
+      wait.innerHTML = aiFmt(r.reply) + (r.actions || []).map(a => a.studio ? `<button type="button" class="btn btn-sm btn-primary" data-open>${esc(a.text)}</button>` : a.url ? `<a class="btn btn-sm" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.text)}</a>` : `<div class="pill-stock ${a.ok ? '' : 'pill-off'}">${esc(a.text)}</div>`).join('') +
         `<small>${r.cached ? 'Respuesta guardada · no gasta uso' : esc(r.model)}${r.product ? ' · no gasta tu límite' : ''}</small>`;
+      const spec = (r.actions || []).find(a => a.studio), open = wait.querySelector('[data-open]');
+      if (spec && open) open.onclick = () => { window.affiDesign = spec.studio; go('estudio'); };
       history = [...history, { role: 'user', content: message || 'Foto' }, { role: 'assistant', content: r.reply.slice(0, 500) }].slice(-4);
       $('text').value = ''; images = []; $('product').checked = false; files(); paintUsage(r.usage, own);
     } catch (err) { wait.textContent = err.message; mine.classList.add('cb-failed'); }
@@ -159,8 +139,21 @@ VIEWS.asistente = async function (el) {
     catch (err) { toast(err.message); }
   };
   $('model').onchange = () => { model = $('model').value; };
-  $('conn').parentElement.open = matchMedia('(min-width:1001px)').matches || location.search.includes('canva=');
-  canvaConnector($('conn'));
+  $('studio').onclick = () => go('estudio');
+  const box = $('mcp');
+  const mcp = async () => {
+    const d = await api('/mcp/connections');
+    box.innerHTML = `<p>En Claude o ChatGPT agregá un conector personalizado con esta dirección:</p><div class="cb-row"><input readonly value="${esc(d.url)}" aria-label="Dirección del conector"><button type="button" class="btn btn-sm" data-copy>Copiar</button></div>` +
+      d.connections.map(c => `<div class="cb-row"><span>${esc(c.client)}</span><button type="button" class="btn btn-sm" data-off="${c.id}">Desconectar</button></div>`).join('');
+  };
+  box.parentElement.ontoggle = () => { if (box.parentElement.open) mcp().catch(err => toast(err.message)); };
+  box.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    try {
+      if (b.dataset.off) { await api(`/mcp/connections/${b.dataset.off}`, { method: 'DELETE' }); await mcp(); }
+      else { await navigator.clipboard.writeText(box.querySelector('input').value); toast('Dirección copiada'); }
+    } catch (err) { toast(err.message); }
+  };
   $('log').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { $('text').value = b.dataset.q; $('text').focus(); } };
   $('send').onclick = send;
   $('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };

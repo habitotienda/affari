@@ -63,8 +63,6 @@
 @media(prefers-reduced-motion:reduce){.cb-wave i::before,.cb-wave i::after{animation:none}.cb-wave i{transition:none}}
 .cb-usage small{font-size:11px;opacity:.6}
 
-.cb-canva{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border:1px solid rgba(15,122,92,.18);border-radius:14px}
-.cb-canva span{flex:1;display:grid;min-width:0}.cb-canva small{font-size:11px;opacity:.65}
 
 /* Mensaje siempre visible, encima de la barra inferior */
 @media(max-width:760px){.cb-chat .cb-composer{position:sticky;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 18px rgba(8,32,26,.18)}}

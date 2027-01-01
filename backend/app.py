@@ -7,10 +7,11 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from PIL import Image, ImageOps
 from dotenv import load_dotenv
 import database as db
 import auth_handler as auth
-import reports, exporters, operations as ops, movements, balance, quotes, ai_agent, cf_images, hours as hrs, google_auth, billing, treinta_import, image_store, password_reset, receipts, canva
+import reports, exporters, operations as ops, movements, balance, quotes, ai_agent, cf_images, hours as hrs, google_auth, billing, treinta_import, image_store, password_reset, receipts
 
 load_dotenv()
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -982,6 +983,62 @@ def update_product(pid: int, d: ProductIn, u=Depends(current_user)):
     _warm_now(pid, imgs)
     return {"ok": True}
 
+# ---------- Ver y recortar fotos (lo usa el conector MCP) ----------
+class CropIn(BaseModel):
+    x: float; y: float; width: float; height: float      # en % de la foto, desde arriba a la izquierda
+
+def _open_photo(c, sid, pid, n):
+    """(texto guardado, lista de fotos, imagen PIL) de la foto n (desde 1) de un producto del negocio."""
+    r = c.execute("SELECT images FROM products WHERE id=? AND store_id=?", (pid, sid)).fetchone()
+    imgs = parse_images(r["images"]) if r else []
+    if not 1 <= n <= len(imgs):
+        raise HTTPException(404, f"Ese producto no tiene la foto {n} (tiene {len(imgs)}).")
+    try:
+        src = imgs[n - 1]
+        if image_store.is_ours(src):
+            src = image_store.fetch_data_url(src)
+        im = Image.open(io.BytesIO(image_store.decode_data_url(src)))
+        im = ImageOps.exif_transpose(im).convert("RGBA")
+    except Exception as e:
+        log_img.warning("recorte: %s", e)
+        raise HTTPException(502, "No pudimos abrir esa foto.")
+    flat = Image.new("RGB", im.size, "white")
+    flat.paste(im, mask=im.getchannel("A"))
+    return r["images"], imgs, flat
+
+def _jpeg_url(im):
+    im.thumbnail((800, 800))                              # igual que el recortador de la app
+    for q in (85, 72, 60, 50):
+        out = io.BytesIO(); im.save(out, "JPEG", quality=q)
+        url = "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
+        if len(url) < 420_000:
+            break
+    return url
+
+@app.get("/api/products/{pid}/photos/{n}")
+def view_photo(pid: int, n: int, u=Depends(current_user)):
+    with db.conn() as c:
+        _, imgs, im = _open_photo(c, u["store_id"], pid, n)
+    url = _jpeg_url(im)
+    return {"image": url, "width": im.width, "height": im.height, "total": len(imgs)}
+
+@app.post("/api/products/{pid}/photos/{n}/crop")
+def crop_photo(pid: int, n: int, d: CropIn, u=Depends(current_user)):
+    if not (d.x >= 0 and d.y >= 0 and d.width >= 5 and d.height >= 5 and d.x + d.width <= 100.01 and d.y + d.height <= 100.01):
+        raise HTTPException(400, "Recorte fuera de la foto: usá porcentajes de 0 a 100 (mínimo 5 de ancho y alto).")
+    with db.conn() as c:
+        old, imgs, im = _open_photo(c, u["store_id"], pid, n)
+    w, h = im.size
+    im = im.crop((round(w * d.x / 100), round(h * d.y / 100), round(w * (d.x + d.width) / 100), round(h * (d.y + d.height) / 100)))
+    imgs[n - 1] = _jpeg_url(im)
+    imgs = store_images(imgs, u["store_id"])
+    with db.conn() as c:
+        if not c.execute("UPDATE products SET images=? WHERE id=? AND store_id=? AND images=?", (json.dumps(imgs), pid, u["store_id"], old)).rowcount:
+            raise HTTPException(409, "Las fotos cambiaron mientras recortaba. Probá de nuevo.")
+        save_meta(c, pid, imgs)
+    _warm_now(pid, imgs)
+    return {"ok": True, "width": im.width, "height": im.height}
+
 @app.delete("/api/products/{pid}")
 def delete_product(pid: int, u=Depends(current_user)):
     with db.conn() as c:
@@ -1089,10 +1146,11 @@ app.include_router(quotes.make_router(current_user))    # Presupuestos
 app.include_router(receipts.make_router(current_user))  # Historial de comprobantes y marca de enviado
 app.include_router(movements.make_router(current_user))  # corregir entradas y salidas: editar, anular y restaurar
 app.include_router(billing.make_router(current_user, forget_user, db))   # planes, checkout y webhook de Mercado Pago
+import mcp_server
+app.include_router(mcp_server.make_router(app, current_user))   # MCP para Claude y ChatGPT
 app.include_router(ai_agent.make_router(current_user))  # descripciones de producto con IA
 import chatbot
 app.include_router(chatbot.make_router(current_user))   # asistente multi-proveedor
-app.include_router(canva.make_router(current_user))     # conector Canva
 app.include_router(cf_images.make_router(current_user))  # fotos de producto con IA (Cloudflare Workers AI)
 app.include_router(treinta_import.make_router(current_user))  # importar catálogo desde Treinta
 
