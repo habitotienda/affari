@@ -316,3 +316,6 @@
 .studio .st-stage{background:#08231B}
 .st-quick{position:absolute;z-index:6;top:calc(var(--st-top-h) + 8px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:12px;background:var(--st-panel);border:1px solid var(--st-line);white-space:nowrap}
 .st-quick button{min-height:40px;padding:0 10px;border:0;background:none;font-weight:700}
+
+.st-pro{display:grid;gap:12px;margin-top:12px}
+.st-pro .st-wrap{display:flex;flex-wrap:wrap}.st-pro .st-wrap button{flex:1 1 30%;min-height:36px}

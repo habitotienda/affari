@@ -41,7 +41,7 @@
     function unpool(data) {
       walk(data.objects, (o) => { if (typeof o.src === 'string' && o.src.startsWith('__pool:')) o.src = H.pool[+o.src.slice(7)] || ''; });
     }
-    const serialize = () => { const d = fc.toJSON(['name']); delete d.backgroundImage; return d; };   // el fondo-imagen vive en kit.bg
+    const serialize = () => { const d = fc.toJSON(['name', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'hasControls']); delete d.backgroundImage; return d; };   // el fondo-imagen vive en kit.bg
 
     function take() {
       const d = serialize(); pool(d);
