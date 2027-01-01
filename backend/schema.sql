@@ -222,7 +222,13 @@ CREATE TABLE IF NOT EXISTS user_api_keys (
   user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   provider TEXT NOT NULL, encrypted_key TEXT NOT NULL, updated_at TEXT NOT NULL);
 
--- Agenda y notas propias del asistente
+-- Conexión de cada usuario con Canva (tokens cifrados)
+CREATE TABLE IF NOT EXISTS canva_accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  data TEXT NOT NULL);
+
+-- Tabla de la antigua agenda (se conserva para no borrar datos)
 CREATE TABLE IF NOT EXISTS assistant_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

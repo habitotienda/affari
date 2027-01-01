@@ -62,7 +62,6 @@ Código: `js/store/effects.js` (fondos) · `js/store/gallery.js` (`sfPromos`) ·
 - **Galería de diseños incluida** (`assets/designs/*.svg` + `js/store/designs.js`): 6 portadas, 6 banners con texto y 7 fondos **animados** (aurora, burbujas, confeti, estrellas, ondas…; SVG con animación propia). Un toque los aplica y ajusta colores. El backend solo acepta rutas `/assets/designs/<nombre>.svg`.
 - **Filtros** en la tienda: ordenar (precio/nombre), precio mínimo y máximo, solo disponibles; contador y «Quitar filtros». Las **categorías** van debajo del buscador.
 - Cabecera **centrada** con portada corregida. El fondo animado ya no se congela con «reducir movimiento»: hay un botón **Pausar fondo**.
-- No hay conexión con Canva: si conectás el conector de Canva en claude.ai se pueden exportar diseños propios y subirlos en Imágenes.
 
 ## Parte 9 · Velocidad, ingreso con Google y horarios
 **Velocidad entre secciones** (`js/datastore.js`, `js/app.js`, `js/auth.js`): los GET del panel pasan por una caché en memoria *stale-while-revalidate*.
@@ -178,3 +177,13 @@ falta implementar `request_cae()` en `backend/afip.py` (WSAA + WSFE) con el cert
 - **Grilla:** solo miniaturas (`sfGridW`: 320 px en celular normal con 2 columnas; 640 px en compu, pantallas retina y vista de 1 columna; al cambiar de vista se reajustan sin perder la tanda, `sfRewidth`). La foto completa nunca se pide desde la grilla, ni siquiera en los reintentos del verificador.
 - **Al tocar el producto** (nombre o foto): el detalle muestra al instante la miniatura (ya en caché) y la reemplaza por la foto completa (`sfFull`) cuando termina de bajar; el visor ampliado también usa la completa. Las demás fotos del detalle salen como miniaturas de 640 px.
 - Solo toca el frontend: no se leen ni escriben tablas de Supabase.
+
+## Conector Canva del asistente
+1. En el Developer Portal de Canva creá una integración (pide activar la verificación en dos pasos).
+2. Permisos: `asset:read`, `asset:write`, `design:content:write`.
+3. URL de retorno: `https://TU-APP.onrender.com/api/canva/callback` (en local: `http://127.0.0.1:8000/api/canva/callback`, y abrí la app en `127.0.0.1`, no en `localhost`).
+4. En el servidor cargá `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET` y `APP_BASE_URL` (sin barra final).
+5. En Asistente → Conectores tocá **Conectar** y pedí: «Creá en Canva una historia para <producto>».
+
+El mensaje tiene que decir «Canva». Se crea el diseño con su tamaño, título y la foto del producto; el texto lo agregás en Canva.
+Para que lo usen cuentas de otras personas, Canva exige revisar y aprobar la integración.

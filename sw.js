@@ -63,7 +63,6 @@ const PRECACHE = [
   '/js/reports.js',
   '/js/ops.js',
   '/js/ops-docs.js',
-  '/js/connectors.js',
   '/js/assistant.js',
   '/js/studio.js',
   '/js/studio-tools.js',

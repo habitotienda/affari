@@ -5,7 +5,7 @@ import requests
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from cryptography.fernet import Fernet, InvalidToken
-import database as db, billing, ai_agent
+import database as db, billing, ai_agent, canva
 from chat_config import *
 
 PREFIXES = [("sk-or-", "openrouter"), ("sk-ant-", "anthropic"), ("gsk_", "groq"), ("AIza", "google"), ("csk-", "cerebras"), ("sk-", "openai")]
@@ -132,9 +132,6 @@ class ChatIn(BaseModel):
     message: str = ""; images: list[str] = []; history: list[Msg] = []
     model: str = "auto"; key: str = ""; product: bool = False
 
-class ItemIn(BaseModel):
-    kind: str; text: str = ""; due: str = ""
-
 class KeyIn(BaseModel):
     key: str = ""; save: bool = False
 
@@ -200,33 +197,6 @@ def make_router(current_user):
             c.execute("DELETE FROM user_api_keys WHERE user_id=?", (u["id"],))
         return {"ok": True}
 
-    @R.post("/items/list")
-    def items(d: ItemIn, u=Depends(current_user)):
-        with db.conn() as c:
-            rows = c.execute("SELECT id, text, due, done FROM assistant_items WHERE user_id=? AND kind=? ORDER BY done, due, id DESC LIMIT 100", (u["id"], d.kind)).fetchall()
-        return [dict(r) for r in rows]
-
-    @R.post("/items")
-    def add_item(d: ItemIn, u=Depends(current_user)):
-        text = d.text.strip()[:1000]
-        if d.kind not in ("agenda", "nota") or not text or (d.due and not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$", d.due)):
-            raise HTTPException(400, "Completá el texto y la fecha.")
-        with db.conn() as c:
-            c.execute("INSERT INTO assistant_items(user_id,kind,text,due) VALUES (?,?,?,?)", (u["id"], d.kind, text, d.due))
-        return {"ok": True}
-
-    @R.post("/items/{item_id}/done")
-    def done_item(item_id: int, u=Depends(current_user)):
-        with db.conn() as c:
-            c.execute("UPDATE assistant_items SET done = 1 - done WHERE id=? AND user_id=?", (item_id, u["id"]))
-        return {"ok": True}
-
-    @R.delete("/items/{item_id}")
-    def delete_item(item_id: int, u=Depends(current_user)):
-        with db.conn() as c:
-            c.execute("DELETE FROM assistant_items WHERE id=? AND user_id=?", (item_id, u["id"]))
-        return {"ok": True}
-
     @R.post("")
     def chat(d: ChatIn, u=Depends(current_user)):
         text = d.message.strip()
@@ -236,9 +206,14 @@ def make_router(current_user):
             raise HTTPException(400, "Revisá las fotos: hay demasiadas o pesan más de 450 KB.")
         if not ai_agent.rate_ok(u["store_id"]):
             raise HTTPException(429, "Vas muy rápido: esperá unos minutos.")
-        product = d.product or is_product(text, d.images)
         q = normalize(text)
-        general = not product and len(q.split()) >= 3 and not PERSONAL.search(q)
+        design = bool(re.search(r"\bcanva\b", q))      # pedido para el conector: tiene prioridad sobre el alta de productos
+        if design and not canva.connected(u["id"]):
+            with db.conn() as c:
+                info = usage(c, u)
+            return {"reply": "Primero conectá tu cuenta de Canva desde «Conectores».", "cached": False, "model": "Affari", "actions": [], "usage": info}
+        product = not design and (d.product or is_product(text, d.images))
+        general = not design and not product and len(q.split()) >= 3 and not PERSONAL.search(q)
         with db.conn() as c:
             info, own = usage(c, u), d.key.strip() or saved_key(c, u)
             hit = cache_lookup(c, q) if general else None
@@ -250,6 +225,8 @@ def make_router(current_user):
             msgs.pop(0)
         msgs.append({"role": "user", "content": text or "Cargá el producto de la foto."})
         system = PRODUCT_SYSTEM if product else SYSTEM
+        if design:
+            system = canva.SYSTEM.format(products=json.dumps(canva.product_names(u["store_id"]), ensure_ascii=False))
         max_out = MAX_OUT_PRODUCT if product else MAX_OUT
         if not own and product:     # no cuenta como pregunta ni descuenta tokens
             with db.conn() as c:
@@ -301,6 +278,8 @@ def make_router(current_user):
         actions = []
         if product:
             reply, actions = add_products(u, reply, d.images)
+        elif design:
+            reply, actions = canva.create_from_reply(u, reply)
         with db.conn() as c:
             info = usage(c, u)
         return {"reply": reply, "cached": False, "product": product, "model": m["model"], "actions": actions, "usage": info}

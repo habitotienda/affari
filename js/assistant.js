@@ -1,4 +1,35 @@
 /* Asistente multi-proveedor: chat, alta de productos con fotos, API key propia, modelos y consumo */
+const CB_ICONS = {
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  send: '<path d="M4 12l16-8-5 16-3-6zM12 14l8-10"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+};
+const cbIcon = n => `<svg class="cb-ic" viewBox="0 0 24 24" aria-hidden="true">${CB_ICONS[n]}</svg>`;
+
+/* Conector Canva: conectar y desconectar la cuenta. Los diseños se piden por el chat */
+async function canvaConnector(box) {
+  const back = new URLSearchParams(location.search).get('canva');
+  if (back) {
+    toast(back === 'ok' ? 'Canva conectado' : 'No se pudo conectar con Canva');
+    history.replaceState(history.state, '', location.pathname + location.hash);
+  }
+  const paint = async () => {
+    const s = await api('/canva/status');
+    const note = !s.configured ? 'Falta configurarlo en el servidor' : s.connected ? 'Conectado · pedí: «Creá en Canva un post de…»' : 'Creá diseños en tu cuenta desde el chat';
+    box.innerHTML = `<div class="cb-canva"><span><b>Canva</b><small>${note}</small></span>${s.configured ? `<button type="button" class="btn btn-sm${s.connected ? '' : ' btn-primary'}">${s.connected ? 'Desconectar' : 'Conectar'}</button>` : ''}</div>`;
+    const b = box.querySelector('button');
+    if (b) b.onclick = async () => {
+      b.disabled = true;
+      try {
+        if (s.connected) { await api('/canva', { method: 'DELETE' }); await paint(); }
+        else location.href = (await api('/canva/connect', { method: 'POST', body: {} })).url;
+      } catch (err) { toast(err.message); b.disabled = false; }
+    };
+  };
+  try { await paint(); } catch (err) { box.textContent = err.message; }
+}
+
 function aiFmt(text) {
   const lines = esc(text).split('\n'), out = []; let list = false;
   for (const raw of lines) {
@@ -57,7 +88,7 @@ VIEWS.asistente = async function (el) {
   <section class="card cb-usage" data-usage></section>
   <section class="card cb-chat"><div class="cb-log" data-log aria-live="polite"><div class="cb-welcome"><i class="cb-logo"></i><h2>Hola, soy Affi</h2><p>Preguntame algo, cargá productos o mandame una foto.</p>
       <div class="cb-chips"><button type="button" data-q="Agregá 10 remeras a $5000">Cargar un producto</button><button type="button" data-q="¿Cómo puedo vender más esta semana?">Vender más</button><button type="button" data-q="Escribí un texto para promocionar una oferta">Crear una promo</button></div></div></div>
-    <details><summary>Conectores</summary><div class="cb-grid" data-conn></div></details>
+    <details><summary>Conectores</summary><div data-conn></div></details>
     <div class="cb-files" data-files></div>
     <label class="cb-mode"><input type="checkbox" data-product><span>${cbIcon('plus')} Añadir producto · no gasta tu límite</span></label>
     <div class="cb-row cb-composer"><label class="cb-round" aria-label="Adjuntar foto">${cbIcon('camera')}<input type="file" accept="image/*" multiple hidden data-file></label>
@@ -94,7 +125,7 @@ VIEWS.asistente = async function (el) {
     const mine = say('cb-me', esc(message || 'Foto')), wait = say('cb-bot', '<span class="cb-typing" role="status" aria-label="Pensando"><i></i><i></i><i></i></span>');
     try {
       const r = await api('/chat', { method: 'POST', timeout: 120000, body: { message, images, history, model, key, product: $('product').checked } });
-      wait.innerHTML = aiFmt(r.reply) + (r.actions || []).map(a => `<div class="pill-stock ${a.ok ? '' : 'pill-off'}">${esc(a.text)}</div>`).join('') +
+      wait.innerHTML = aiFmt(r.reply) + (r.actions || []).map(a => a.url ? `<a class="btn btn-sm" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.text)}</a>` : `<div class="pill-stock ${a.ok ? '' : 'pill-off'}">${esc(a.text)}</div>`).join('') +
         `<small>${r.cached ? 'Respuesta guardada · no gasta uso' : esc(r.model)}${r.product ? ' · no gasta tu límite' : ''}</small>`;
       history = [...history, { role: 'user', content: message || 'Foto' }, { role: 'assistant', content: r.reply.slice(0, 500) }].slice(-4);
       $('text').value = ''; images = []; $('product').checked = false; files(); paintUsage(r.usage, own);
@@ -126,8 +157,8 @@ VIEWS.asistente = async function (el) {
     catch (err) { toast(err.message); }
   };
   $('model').onchange = () => { model = $('model').value; };
-  assistantConnectors($('conn'), say);
-  $('conn').parentElement.open = matchMedia('(min-width:1001px)').matches;
+  $('conn').parentElement.open = matchMedia('(min-width:1001px)').matches || location.search.includes('canva=');
+  canvaConnector($('conn'));
   $('log').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { $('text').value = b.dataset.q; $('text').focus(); } };
   $('send').onclick = send;
   $('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };

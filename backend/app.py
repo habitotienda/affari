@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from dotenv import load_dotenv
 import database as db
 import auth_handler as auth
-import reports, exporters, operations as ops, movements, balance, quotes, ai_agent, cf_images, hours as hrs, google_auth, billing, treinta_import, image_store, password_reset, receipts
+import reports, exporters, operations as ops, movements, balance, quotes, ai_agent, cf_images, hours as hrs, google_auth, billing, treinta_import, image_store, password_reset, receipts, canva
 
 load_dotenv()
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -1092,6 +1092,7 @@ app.include_router(billing.make_router(current_user, forget_user, db))   # plane
 app.include_router(ai_agent.make_router(current_user))  # descripciones de producto con IA
 import chatbot
 app.include_router(chatbot.make_router(current_user))   # asistente multi-proveedor
+app.include_router(canva.make_router(current_user))     # conector Canva
 app.include_router(cf_images.make_router(current_user))  # fotos de producto con IA (Cloudflare Workers AI)
 app.include_router(treinta_import.make_router(current_user))  # importar catálogo desde Treinta
 
