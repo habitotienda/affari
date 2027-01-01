@@ -1089,7 +1089,9 @@ app.include_router(quotes.make_router(current_user))    # Presupuestos
 app.include_router(receipts.make_router(current_user))  # Historial de comprobantes y marca de enviado
 app.include_router(movements.make_router(current_user))  # corregir entradas y salidas: editar, anular y restaurar
 app.include_router(billing.make_router(current_user, forget_user, db))   # planes, checkout y webhook de Mercado Pago
-app.include_router(ai_agent.make_router(current_user))  # asistente IA (Pollinations)
+app.include_router(ai_agent.make_router(current_user))  # descripciones de producto con IA
+import chatbot
+app.include_router(chatbot.make_router(current_user))   # asistente multi-proveedor
 app.include_router(cf_images.make_router(current_user))  # fotos de producto con IA (Cloudflare Workers AI)
 app.include_router(treinta_import.make_router(current_user))  # importar catálogo desde Treinta
 

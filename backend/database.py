@@ -229,6 +229,16 @@ def backfill_catalogs(c):
                   (s["id"], s["name"], s["type"], s["slug"] or unique_slug(c, s["name"]), s["theme"], s["logo"]))
         c.execute("UPDATE stores SET catalogs_ready=1 WHERE id=?", (s["id"],))
 
+def check_chatbot_tables(c):
+    """Detecta si las tablas del chatbot existen (se crean arriba si faltaban) y lo deja en el log del servidor."""
+    sql = ("SELECT tablename FROM pg_tables WHERE schemaname='public'" if IS_PG
+           else "SELECT name FROM sqlite_master WHERE type='table'")
+    missing = {"chat_cache", "user_usage", "user_api_keys"} - {r[0] for r in c.execute(sql).fetchall()}
+    if missing:
+        raise RuntimeError("Faltan tablas del chatbot: " + ", ".join(sorted(missing)))
+    print("Chatbot: tablas listas en la base de datos.", flush=True)
+
+
 def init_db():
     with conn() as c:
         if IS_PG:
@@ -245,6 +255,7 @@ def init_db():
             for tbl, col, ddl in MIGRATIONS:
                 if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({tbl})")}:
                     c.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {ddl}")
+        check_chatbot_tables(c)
         backfill_catalogs(c)
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_store_slug ON stores(slug)")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub)")      # varios NULL permitidos; un Google = una cuenta

@@ -3,7 +3,7 @@
    - /api/*: siempre a la red (nunca se cachean datos de negocio ni sesiones).
    - Sin conexión: se abre la app y se muestra la pantalla de reintento.
    Al publicar cambios, subí el número de VERSION para que todos reciban la versión nueva. */
-const VERSION = 'v78';
+const VERSION = 'v81';
 const CACHE = `affari-${VERSION}`;
 /* Fotos de productos (/api/img/<id>/<n>?v=<versión>&w=<ancho>): la URL lleva la versión, así que la copia guardada nunca queda vieja
    (si cambia la foto, cambia la URL). Caché aparte y SIN versión del SW para que sobreviva a las actualizaciones; se recorta a IMG_MAX. */
@@ -63,6 +63,7 @@ const PRECACHE = [
   '/js/reports.js',
   '/js/ops.js',
   '/js/ops-docs.js',
+  '/js/connectors.js',
   '/js/assistant.js',
   '/js/studio.js',
   '/js/studio-tools.js',

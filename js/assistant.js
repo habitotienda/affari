@@ -1,11 +1,4 @@
-/* Asistente IA (Pollinations.ai): chat para cargar productos, controlar stock y consultar el negocio. Usa api(), esc(), icon(), toast(), openModal(), imgToData() */
-const AI_SUGGEST = [
-  'Agregá 20 remeras negras a $15000',
-  '¿Qué productos tengo con stock bajo?',
-  '¿Cuánto vendí este mes y qué fue lo más vendido?',
-  '¿Quién me debe plata?'
-];
-
+/* Asistente multi-proveedor: chat, alta de productos con fotos, API key propia, modelos y consumo */
 function aiFmt(text) {
   const lines = esc(text).split('\n'), out = []; let list = false;
   for (const raw of lines) {
@@ -40,106 +33,96 @@ async function aiPrepareImage(file) {
   throw new Error('Esa foto es demasiado pesada. Probá con otra.');
 }
 
-function openAiKeysModal(onChange) {
-  api('/ai/status').then(st => {
-    const { form, close } = openModal({ title: 'Claves de IA', submit: 'Agregar mi clave', wide: true,
-      html: `<p class="hint ai-keys-info">Claves del sistema disponibles: <strong>${st.server_available} de ${st.server_total}</strong>. Cuando se agoten todas, el asistente usa tus propias claves.
-        Podés cargar tu clave secreta de <strong>Pollinations</strong> desde <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a>. El uso descuenta saldo de esa cuenta.</p>
-        ${st.own_keys.length ? `<ul class="ai-keys">${st.own_keys.map(k => `<li><span>${icon('key', 16)}<code>${esc(k.masked)}</code> <small class="muted">${k.provider === 'pollinations' ? 'Pollinations' : 'Ya no se usa'}</small>${k.label ? ` · ${esc(k.label)}` : ''}${k.cooling ? ' <em>(en espera por cuota)</em>' : ''}</span><button type="button" class="btn btn-sm" data-del="${k.id}" aria-label="Quitar clave">${icon('trash', 14)}</button></li>`).join('')}</ul>` : '<div class="empty">Todavía no cargaste claves propias.</div>'}
-        ${fld('Clave de Pollinations', '<input id="aik" autocomplete="off" spellcheck="false" placeholder="sk_…" required>', 'aik')}
-        ${fld('Nombre (opcional)', '<input id="ail" maxlength="40" placeholder="Ej: Mi cuenta">', 'ail')}`,
-      onSubmit: async (f, close) => {
-        await api('/ai/keys', { method: 'POST', body: { key: f.querySelector('#aik').value.trim(), label: f.querySelector('#ail').value.trim() } });
-        close(); toast('Clave agregada'); onChange && onChange();
-      } });
-    form.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-      await api(`/ai/keys/${b.dataset.del}`, { method: 'DELETE' }); close(); toast('Clave eliminada'); onChange && onChange();
-    });
-  }).catch(e => toast(e.message));
-}
-
 VIEWS.asistente = async function (el) {
-  const [hist, st] = await Promise.all([api('/ai/history'), api('/ai/status')]);
-  let images = [], pending = 0, busy = false, ready = st.ready;
-  el.innerHTML = `<header class="page-head ai-head"><div><h1>Asistente IA</h1><p class="ai-page-sub">Pedile que cargue productos, controle el stock o te cuente cómo viene el negocio. Podés mandarle fotos.</p></div>
-      <div class="toolbar"><button class="btn" data-keys aria-label="Claves de IA">${icon('key')}<span class="lbl">Claves de IA</span></button><button class="btn" data-clear aria-label="Nueva charla">${icon('trash')}<span class="lbl">Nueva charla</span></button></div></header>
-    <div class="card ai-wrap">
-      <div class="ai-banner ${ready ? 'hidden' : ''}" data-banner role="status"><span>${icon('alert', 18)} Se agotó la cuota de IA del sistema.</span><button class="btn btn-sm btn-primary" data-keys>Agregar mi clave</button></div>
-      <div class="ai-msgs" data-msgs aria-live="polite"></div>
-      <div class="ai-previews hidden" data-prev></div>
-      <form class="ai-composer" data-form>
-        <input type="file" id="ai-file" accept="image/*" multiple class="sr-only" data-file tabindex="-1">
-        <label for="ai-file" class="icon-btn ai-attach" role="button" aria-label="Adjuntar fotos" title="Adjuntar fotos">${icon('clip', 22)}</label>
-        <textarea rows="1" data-text placeholder="Escribí o adjuntá una foto…" maxlength="4000" aria-label="Mensaje" enterkeyhint="send"></textarea>
-        <button class="btn btn-primary" data-send aria-label="Enviar">${icon('send', 18)}</button>
-      </form>
-    </div>`;
-  // Se capturan ahora: al terminar, la app mueve estos nodos fuera de `el`, y después ya no se los encuentra con el.querySelector
-  const $ = s => el.querySelector(s), msgs = $('[data-msgs]'), ta = $('[data-text]'), prev = $('[data-prev]'), wrap = $('.ai-wrap'),
-    sendBtn = $('[data-send]'), banner = $('[data-banner]'), fileIn = $('[data-file]'), clearBtn = $('[data-clear]'), form = $('[data-form]');
-  const keyBtns = [...el.querySelectorAll('[data-keys]')];
-  const toBottom = () => { msgs.scrollTop = msgs.scrollHeight; };
-  const updateSend = () => { sendBtn.disabled = busy || pending > 0; };
-  const chips = acts => (acts || []).length ? `<div class="ai-chips">${acts.map(a => `<span class="ai-chip ${a.ok ? 'ok' : 'bad'}">${icon(a.ok ? 'check' : 'alert', 14)}${esc(a.text)}</span>`).join('')}</div>` : '';
-  const mk = (role, html, extra = '', cls = '') => { const d = document.createElement('div'); d.className = `ai-msg ${role} ${cls}`; d.innerHTML = `<div class="ai-bubble">${html}</div>${extra}`; return d; };
-  const bubble = (...a) => { const d = mk(...a); msgs.appendChild(d); toBottom(); return d; };
-  const welcome = () => { msgs.innerHTML = `<div class="ai-empty"><div class="ai-orb">${icon('spark', 28)}</div><h2>¿Qué hacemos hoy?</h2><p>Escribime o mandame una foto del producto.</p>\n    <div class="ai-suggest">${AI_SUGGEST.map(t => `<button type="button" class="btn btn-sm" data-sg>${esc(t)}</button>`).join('')}</div></div>`;
-    msgs.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { ta.value = b.textContent; send(); }); };
-
-  if (hist.length) {                                   // se arma todo junto y se baja una sola vez (menos trabajo para el celular)
-    const frag = document.createDocumentFragment();
-    hist.forEach(m => frag.appendChild(mk(m.role === 'user' ? 'user' : 'bot', m.role === 'user' ? `<p>${esc(m.content).replace(/\n/g, '<br>')}</p>` : aiFmt(m.content), m.role === 'model' ? chips(m.actions) : '')));
-    msgs.appendChild(frag);
-  } else welcome();
-  toBottom();
-
-  const drawPrev = () => {
-    prev.classList.toggle('hidden', !images.length && !pending);
-    prev.innerHTML = images.map((d, i) => `<div class="ai-thumb"><img src="${d}" alt="Foto ${i + 1}"><button type="button" data-rm="${i}" aria-label="Quitar foto">${icon('close', 12)}</button></div>`).join('')
-      + '<div class="ai-thumb load" aria-label="Preparando foto"><i></i></div>'.repeat(pending);
-    prev.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { images.splice(+b.dataset.rm, 1); drawPrev(); });
+  const KEY = 'affari_byok';
+  let key = sessionStorage.getItem(KEY) || '', history = [], images = [], busy = false, model = 'auto';
+  el.innerHTML = `<header class="page-head"><h1>Asistente IA</h1><button type="button" class="btn btn-sm" data-toggle>Panel</button></header>
+  <section class="card cb-panel" data-panel hidden>
+    <label>Tu API key <span class="pill-stock" data-prov hidden></span></label>
+    <div class="cb-row"><input type="password" data-key placeholder="gsk_… AIza… sk-…" autocomplete="off" aria-label="Tu API key"><button type="button" class="btn btn-sm" data-show>Mostrar</button></div>
+    <label><input type="checkbox" data-save> Guardar cifrada en mi cuenta</label>
+    <div class="cb-row"><button type="button" class="btn btn-sm" data-test>Probar conexión</button><button type="button" class="btn btn-sm btn-primary" data-connect>Conectar</button><button type="button" class="btn btn-sm" data-off>Desconectar</button></div>
+    <label>Modelo<select data-model></select></label>
+  </section>
+  <section class="card cb-usage" data-usage></section>
+  <section class="card cb-chat"><div class="cb-log" data-log aria-live="polite"><div class="cb-bot">Hola. Preguntame algo o escribí «Agregá 10 remeras a $5000». También podés mandar fotos.</div></div>
+    <details><summary>🔌 Conectores</summary><div class="cb-row" data-conn></div></details>
+    <div class="cb-files" data-files></div>
+    <label class="cb-mode"><input type="checkbox" data-product> Añadir producto</label>
+    <div class="cb-row"><label class="btn btn-sm">📷<input type="file" accept="image/*" multiple hidden data-file></label>
+      <textarea data-text rows="2" maxlength="500" placeholder="Escribí tu mensaje" aria-label="Mensaje"></textarea><button type="button" class="btn btn-primary" data-send>Enviar</button></div></section>`;
+  // La app dibuja en un contenedor temporal y después mueve los nodos: se guardan las referencias ahora
+  const refs = {};
+  el.querySelectorAll('*').forEach(node => Object.keys(node.dataset).forEach(k => { refs[k] = node; }));
+  const $ = s => refs[s], n = v => v.toLocaleString('es-AR');
+  const meter = (used, max, what) => `<div><span>${n(used)} / ${n(max)} ${what} hoy</span><progress max="${max || 1}" value="${used}"></progress></div>`;
+  const paintUsage = (u, own) => {
+    $('usage').innerHTML = `<strong>Plan ${esc(u.label)}</strong>` + (own
+      ? `<span>Ilimitado (tu API key) · ${n(u.own_messages)} mensajes y ${n(u.own_tokens)} tokens hoy</span>`
+      : meter(u.messages_used, u.msgs, 'mensajes') + meter(u.tokens_used, u.tokens, 'tokens'));
   };
-  async function addFiles(list) {
-    const all = [...list], valid = all.filter(AI_IMG_OK), room = Math.max(0, 5 - images.length - pending), files = valid.slice(0, room);
-    if (!valid.length) return toast('Elegí una imagen (JPG, PNG o WebP).');
-    if (files.length < valid.length) toast('Máximo 5 fotos por mensaje');
-    if (!files.length) return;
-    pending += files.length; drawPrev(); updateSend();
-    for (const f of files) {
-      try { images.push(await aiPrepareImage(f)); } catch (err) { toast(err.message); }
-      pending--; drawPrev(); updateSend();
-    }
-  }
-  fileIn.onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); };
-  ta.onpaste = e => { const fs = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); addFiles(fs); } };
-  wrap.ondragover = e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); };
-  wrap.ondrop = e => { if (e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } };
-  ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
-  ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
-  const openKeys = () => openAiKeysModal(() => { state.view === 'asistente' && go('asistente'); });
-  keyBtns.forEach(b => b.onclick = openKeys);
-  clearBtn.onclick = async () => { if (busy) return; await api('/ai/history', { method: 'DELETE' }); welcome(); };
-  form.onsubmit = e => { e.preventDefault(); send(); };
-
-  async function send() {
-    const text = ta.value.trim(), imgs = images.slice();
-    if (busy || pending || (!text && !imgs.length)) return;
-    busy = true; updateSend();
-    msgs.querySelector('.ai-empty')?.remove();
-    bubble('user', (text ? `<p>${esc(text).replace(/\n/g, '<br>')}</p>` : '') + (imgs.length ? `<div class="ai-sent">${imgs.map(d => `<img src="${d}" alt="">`).join('')}</div>` : ''));
-    ta.value = ''; ta.style.height = 'auto'; images = []; drawPrev();
-    const typing = bubble('bot', imgs.length ? `<span class="ai-dots"><i></i><i></i><i></i></span> <small class="ai-wait">Mirando ${imgs.length > 1 ? 'las fotos' : 'la foto'}…</small>` : '<span class="ai-dots"><i></i><i></i><i></i></span>', '', 'typing');
+  let own = false;
+  const load = async () => {
     try {
-      const r = await api('/ai/chat', { method: 'POST', body: { message: text, images: imgs }, timeout: 100000 });
-      typing.remove();
-      bubble('bot', aiFmt(r.reply), chips(r.actions), r.code ? 'warn' : '');
-      if (r.code === 'no_keys') { ready = false; banner.classList.remove('hidden'); }
-    } catch (err) {
-      typing.remove();
-      if (err.status === 401) return logout();
-      bubble('bot', `<p>${esc(err.message)}</p>`, '', 'warn');
-      if (!err.status || err.status >= 500) { ta.value = text; images = imgs; drawPrev(); ta.oninput(); }     // no se pierde lo escrito ni las fotos: se puede reintentar
+      const st = await api('/chat/state', { method: 'POST', body: { key } });
+      own = !!(key || st.saved);
+      paintUsage(st.usage, own);
+      $('prov').hidden = !st.provider; if (st.provider) $('prov').textContent = 'Detectado: ' + st.provider;
+      $('model').innerHTML = '<option value="auto">Automático</option>' + st.models.map(m =>
+        `<option value="${esc(m.id)}" ${m.locked ? 'disabled' : ''}>${esc(m.model)} · ${esc(m.provider)} ${m.isPaid ? '(Paga)' : '(Gratis)'}${m.locked ? ' 🔒 ' + esc(m.locked) : ''}</option>`).join('');
+      $('model').value = model; if (!$('model').value) model = $('model').value = 'auto';
+    } catch (err) { toast(err.message); }
+  };
+  const say = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('log').appendChild(d); $('log').scrollTop = 1e9; return d; };
+  const files = () => { $('files').innerHTML = images.map((s, i) => `<button type="button" data-i="${i}" aria-label="Quitar foto"><img src="${s}" alt=""></button>`).join(''); };
+  const send = async () => {
+    const message = $('text').value.trim();
+    if (busy || (!message && !images.length)) return;
+    busy = true; $('send').disabled = true;
+    const mine = say('cb-me', esc(message || '📷 Foto')), wait = say('cb-bot', 'Pensando…');
+    try {
+      const r = await api('/chat', { method: 'POST', timeout: 120000, body: { message, images, history, model, key, product: $('product').checked } });
+      wait.innerHTML = aiFmt(r.reply) + (r.actions || []).map(a => `<div class="pill-stock ${a.ok ? '' : 'pill-off'}">${esc(a.text)}</div>`).join('') +
+        `<small>${r.cached ? 'Caché (0 tokens)' : esc(r.model)}</small>`;
+      history = [...history, { role: 'user', content: message || 'Foto' }, { role: 'assistant', content: r.reply.slice(0, 500) }].slice(-4);
+      $('text').value = ''; images = []; $('product').checked = false; files(); paintUsage(r.usage, own);
+    } catch (err) { wait.textContent = err.message; mine.classList.add('cb-failed'); }
+    busy = false; $('send').disabled = false;
+  };
+  const connect = async save => {
+    const typed = $('key').value.trim();
+    try {
+      const r = await api('/chat/key', { method: 'POST', body: { key: typed || key, save } });
+      toast(`${r.provider}: conexión correcta (${r.models} modelos)`); return typed;
+    } catch (err) { toast(err.message); return null; }
+  };
+  $('toggle').onclick = () => { $('panel').hidden = !$('panel').hidden; };
+  $('show').onclick = () => { const i = $('key'); i.type = i.type === 'password' ? 'text' : 'password'; $('show').textContent = i.type === 'password' ? 'Mostrar' : 'Ocultar'; };
+  $('key').oninput = () => {
+    const p = [['sk-or-', 'OpenRouter'], ['sk-ant-', 'Anthropic'], ['gsk_', 'Groq'], ['AIza', 'Google AI Studio'], ['csk-', 'Cerebras'], ['sk-', 'OpenAI']].find(x => $('key').value.trim().startsWith(x[0]));
+    $('prov').hidden = !p; if (p) $('prov').textContent = 'Detectado: ' + p[1];
+  };
+  $('test').onclick = () => connect(false);
+  $('connect').onclick = async () => {
+    const save = $('save').checked, typed = await connect(save);
+    if (typed === null) return;
+    if (typed) { key = save ? '' : typed; save ? sessionStorage.removeItem(KEY) : sessionStorage.setItem(KEY, typed); }
+    $('key').value = ''; model = 'auto'; load();
+  };
+  $('off').onclick = async () => {
+    try { await api('/chat/key', { method: 'DELETE' }); key = ''; sessionStorage.removeItem(KEY); model = 'auto'; toast('Clave desconectada'); load(); }
+    catch (err) { toast(err.message); }
+  };
+  $('model').onchange = () => { model = $('model').value; };
+  assistantConnectors($('conn'), say);
+  $('send').onclick = send;
+  $('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };
+  $('file').onchange = async e => {
+    for (const f of [...e.target.files].filter(AI_IMG_OK).slice(0, 4 - images.length)) {
+      try { images.push(await aiPrepareImage(f)); } catch (err) { toast(err.message); }
     }
-    busy = false; updateSend(); ta.focus({ preventScroll: true });
-  }
+    e.target.value = ''; files();
+  };
+  $('files').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { images.splice(+b.dataset.i, 1); files(); } };
+  await load();
 };
