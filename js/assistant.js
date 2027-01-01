@@ -80,7 +80,8 @@ VIEWS.asistente = async function (el) {
   el.innerHTML = `<header class="cb-hero"><i class="cb-logo" role="img" aria-label="Logo del asistente"></i><div><h1>Affi</h1><p><b></b> Tu asistente de Affari</p></div><button type="button" data-toggle aria-label="Panel de configuración">${cbIcon('sliders')}</button></header>
   <section class="card cb-panel" data-panel hidden>
     <label>Tu API key <span class="pill-stock" data-prov hidden></span></label>
-    <div class="cb-row"><input type="password" data-key placeholder="gsk_… AIza… sk-…" autocomplete="off" aria-label="Tu API key"><button type="button" class="btn btn-sm" data-show>Mostrar</button></div>
+    <div class="cb-row"><input type="password" data-key placeholder="AQ.… AIza… gsk_… sk-…" autocomplete="off" aria-label="Tu API key"><button type="button" class="btn btn-sm" data-show>Mostrar</button></div>
+    <label>Proveedor<select data-pv><option value="">Detectar solo</option><option value="google">Google AI Studio (Gemini)</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option><option value="together">Together</option></select></label>
     <label><input type="checkbox" data-save> Guardar cifrada en mi cuenta</label>
     <div class="cb-row"><button type="button" class="btn btn-sm" data-test>Probar conexión</button><button type="button" class="btn btn-sm btn-primary" data-connect>Conectar</button><button type="button" class="btn btn-sm" data-off>Desconectar</button></div>
     <label>Modelo<select data-model></select></label>
@@ -133,7 +134,8 @@ VIEWS.asistente = async function (el) {
     busy = false; $('send').disabled = false;
   };
   const connect = async save => {
-    const typed = $('key').value.trim();
+    const raw = $('key').value.trim().replace(/^["']|["']$/g, '');
+    const typed = raw && $('pv').value ? `${$('pv').value}|${raw}` : raw;
     try {
       const r = await api('/chat/key', { method: 'POST', body: { key: typed || key, save } });
       toast(`${r.provider}: conexión correcta (${r.models} modelos)`); return typed;
@@ -142,7 +144,7 @@ VIEWS.asistente = async function (el) {
   $('toggle').onclick = () => { $('panel').hidden = !$('panel').hidden; };
   $('show').onclick = () => { const i = $('key'); i.type = i.type === 'password' ? 'text' : 'password'; $('show').textContent = i.type === 'password' ? 'Mostrar' : 'Ocultar'; };
   $('key').oninput = () => {
-    const p = [['sk-or-', 'OpenRouter'], ['sk-ant-', 'Anthropic'], ['gsk_', 'Groq'], ['AIza', 'Google AI Studio'], ['csk-', 'Cerebras'], ['sk-', 'OpenAI']].find(x => $('key').value.trim().startsWith(x[0]));
+    const p = [['sk-or-', 'OpenRouter'], ['sk-ant-', 'Anthropic'], ['gsk_', 'Groq'], ['AIza', 'Google AI Studio'], ['AQ.', 'Google AI Studio'], ['xai-', 'xAI (Grok)'], ['nvapi-', 'NVIDIA'], ['hf_', 'Hugging Face'], ['fw_', 'Fireworks'], ['csk-', 'Cerebras'], ['sk-', 'OpenAI']].find(x => $('key').value.trim().startsWith(x[0]));
     $('prov').hidden = !p; if (p) $('prov').textContent = 'Detectado: ' + p[1];
   };
   $('test').onclick = () => connect(false);

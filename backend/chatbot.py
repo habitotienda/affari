@@ -8,17 +8,30 @@ from cryptography.fernet import Fernet, InvalidToken
 import database as db, billing, ai_agent, canva
 from chat_config import *
 
-PREFIXES = [("sk-or-", "openrouter"), ("sk-ant-", "anthropic"), ("gsk_", "groq"), ("AIza", "google"), ("csk-", "cerebras"), ("sk-", "openai")]
-NAMES = {"openrouter": "OpenRouter", "anthropic": "Anthropic", "groq": "Groq", "google": "Google AI Studio", "cerebras": "Cerebras", "openai": "OpenAI"}
-BASE = {"openrouter": "https://openrouter.ai/api/v1", "anthropic": "https://api.anthropic.com/v1", "groq": "https://api.groq.com/openai/v1",
-        "google": "https://generativelanguage.googleapis.com/v1beta/openai", "cerebras": "https://api.cerebras.ai/v1",
-        "openai": os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")}
+PREFIXES = [("sk-or-", "openrouter"), ("sk-ant-", "anthropic"), ("gsk_", "groq"), ("AIza", "google"), ("AQ.", "google"), ("csk-", "cerebras"),
+            ("xai-", "xai"), ("nvapi-", "nvidia"), ("hf_", "huggingface"), ("fw_", "fireworks"), ("sk-", "openai")]
+# nombre y URL. Las claves sin prefijo propio (Mistral, DeepSeek, Together) se indican como "proveedor|clave"
+PROVIDERS = {"google": ("Google AI Studio", "https://generativelanguage.googleapis.com/v1beta"), "groq": ("Groq", "https://api.groq.com/openai/v1"),
+             "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1"), "anthropic": ("Anthropic", "https://api.anthropic.com/v1"),
+             "openai": ("OpenAI", os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")), "cerebras": ("Cerebras", "https://api.cerebras.ai/v1"),
+             "xai": ("xAI (Grok)", "https://api.x.ai/v1"), "nvidia": ("NVIDIA", "https://integrate.api.nvidia.com/v1"),
+             "huggingface": ("Hugging Face", "https://router.huggingface.co/v1"), "fireworks": ("Fireworks", "https://api.fireworks.ai/inference/v1"),
+             "mistral": ("Mistral", "https://api.mistral.ai/v1"), "deepseek": ("DeepSeek", "https://api.deepseek.com"), "together": ("Together", "https://api.together.xyz/v1")}
+NAMES = {k: v[0] for k, v in PROVIDERS.items()}
+BASE = {k: v[1] for k, v in PROVIDERS.items()}
+
+def clean(key):
+    """Quita espacios, comillas y el «NOMBRE=» que suele venir al copiar y pegar."""
+    return re.sub(r"^(export\s+)?[A-Z_]*API_KEY\s*=\s*", "", (key or "").strip()).strip("\"' \t\r\n")
 
 def detect(key):
+    if "|" in (key or ""):
+        prov = key.split("|", 1)[0]
+        return prov if prov in PROVIDERS else None
     return next((p for pre, p in PREFIXES if (key or "").startswith(pre)), None)
 
 def system_keys():
-    return [(k, detect(k)) for k in re.split(r"[\s,]+", os.getenv("KEYS", "")) if detect(k)]
+    return [(k, detect(k)) for k in map(clean, re.split(r"[\s,]+", os.getenv("KEYS", ""))) if detect(k)]
 
 def _fernet():
     secret = os.getenv("BYOK_SECRET") or os.getenv("JWT_SECRET") or ""
@@ -27,28 +40,38 @@ def _fernet():
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest()))
 
 def _headers(key, prov):
+    key = key.split("|", 1)[-1]
+    if prov == "google":                # las claves AQ. solo se aceptan en esta cabecera
+        return {"x-goog-api-key": key}
     return {"x-api-key": key, "anthropic-version": "2023-06-01"} if prov == "anthropic" else {"Authorization": "Bearer " + key}
 
 _models = {}
+def _version(name):
+    n = re.search(r"(?:gemini|gemma)-(\d+(?:\.\d+)?)", name)
+    return float(n.group(1)) if n else 0
+
 def models(key, prov):
     hit = _models.get(key)
     if hit and hit[0] > time.time():
         return hit[1]
-    r = requests.get(BASE[prov] + "/models", headers=_headers(key, prov), timeout=12)
+    r = requests.get(BASE[prov] + "/models" + ("?pageSize=1000" if prov == "google" else ""), headers=_headers(key, prov), timeout=12)
     r.raise_for_status()
     out = []
-    for m in r.json().get("data", []):
-        mid = m["id"].removeprefix("models/")
-        if re.search(r"whisper|tts|embed|guard|image|audio|dall|moderation|realtime|transcri|veo|imagen|sora|rerank", mid, re.I):
+    d = r.json()
+    for m in d if isinstance(d, list) else d.get("models" if prov == "google" else "data", []):
+        if prov == "google" and "generateContent" not in m.get("supportedGenerationMethods", []):
+            continue
+        mid = (m.get("id") or m["name"]).removeprefix("models/")
+        if re.search(r"whisper|tts|embed|guard|image|audio|dall|moderation|realtime|transcri|veo|imagen|sora|rerank|live|computer|robotics|research|lyria|banana|aqa", mid, re.I):
             continue
         price = m.get("pricing") or {}
         if prov == "openrouter":
             paid = any(float(price.get(k) or 0) != 0 for k in ("prompt", "completion"))
         else:
-            paid = prov in ("openai", "anthropic") or (prov == "google" and bool(re.search(r"\bpro\b|-pro", mid)))
+            paid = bool(re.search(r"-pro\b", mid)) if prov == "google" else prov not in ("groq", "cerebras")
         light = re.search(r"lite|mini\b|nano|instant|haiku|gemma|\b8b", mid, re.I)
         out.append({"id": f"{prov}:{mid}", "model": mid, "provider": prov, "isPaid": paid, "tier": "light" if light else "premium" if paid else "standard"})
-    out.sort(key=lambda m: (["light", "standard", "premium"].index(m["tier"]), m["isPaid"], m["model"]))
+    out.sort(key=lambda m: (["light", "standard", "premium"].index(m["tier"]), m["isPaid"], "gemma" in m["model"], -_version(m["model"]), m["model"]))   # primero los más nuevos
     _models[key] = (time.time() + 3600, out)
     return out
 
@@ -57,20 +80,30 @@ def call(key, prov, model, system, msgs, max_out, images=()):
     msgs = [dict(m) for m in msgs]
     if images:
         parts = [{"type": "text", "text": msgs[-1]["content"]}]
-        for img in images:
+        for img in images if prov != "google" else ():
             mime, data = img[5:].split(";base64,", 1)
             parts.append({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}} if prov == "anthropic"
                          else {"type": "image_url", "image_url": {"url": img}})
         msgs[-1]["content"] = parts
-    if prov == "anthropic":
+    if prov == "google":
+        contents = [{"role": "model" if m["role"] == "assistant" else "user",
+                     "parts": [{"text": m["content"] if isinstance(m["content"], str) else m["content"][0]["text"]}]} for m in msgs]
+        contents[-1]["parts"] += [{"inlineData": {"mimeType": i[5:].split(";base64,")[0], "data": i.split(";base64,")[1]}} for i in images]
+        url, body = f"/models/{model}:generateContent", {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
+                                                         "generationConfig": {"maxOutputTokens": max_out + 600}}   # margen: el modelo razona antes de responder
+    elif prov == "anthropic":
         url, body = "/messages", {"model": model, "system": system, "messages": msgs, "max_tokens": max_out}
     else:
         url, body = "/chat/completions", {"model": model, "messages": [{"role": "system", "content": system}] + msgs,
                                           ("max_completion_tokens" if prov == "openai" else "max_tokens"): max_out}
     r = requests.post(BASE[prov] + url, json=body, headers=_headers(key, prov), timeout=45)
     r.raise_for_status()
-    d, u = r.json(), r.json().get("usage") or {}
-    if prov == "anthropic":
+    d = r.json()
+    u = d.get("usage") or {}
+    if prov == "google":
+        parts = d["candidates"][0].get("content", {}).get("parts", [])
+        text, used = "".join(p.get("text", "") for p in parts if not p.get("thought")), d.get("usageMetadata", {}).get("totalTokenCount", 0)
+    elif prov == "anthropic":
         text, used = "".join(b.get("text", "") for b in d["content"]), u.get("input_tokens", 0) + u.get("output_tokens", 0)
     else:
         text, used = d["choices"][0]["message"].get("content") or "", u.get("total_tokens", 0)
@@ -160,7 +193,7 @@ def make_router(current_user):
     def state(d: KeyIn, u=Depends(current_user)):
         with db.conn() as c:
             info, stored = usage(c, u), saved_key(c, u)
-        own = d.key.strip() or stored
+        own = clean(d.key) or stored
         found = {}
         for key, prov in ([(own, detect(own))] if detect(own) else []) + system_keys():
             try:
@@ -176,14 +209,15 @@ def make_router(current_user):
     @R.post("/key")
     def set_key(d: KeyIn, u=Depends(current_user)):
         with db.conn() as c:
-            key = d.key.strip() or saved_key(c, u)
+            key = clean(d.key) or saved_key(c, u)
         prov = detect(key)
         if not prov:
             raise HTTPException(400, "No reconozco el formato de esa clave.")
         try:
             _models.pop(key, None); count = len(models(key, prov))
-        except (requests.RequestException, KeyError, ValueError):
-            raise HTTPException(400, f"{NAMES[prov]} rechazó la clave o no respondió.")
+        except (requests.RequestException, KeyError, ValueError) as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            raise HTTPException(400, f"{NAMES[prov]} no aceptó la clave" + (f" (error {code})." if code else ": no respondió."))
         if d.save:
             enc = _fernet().encrypt(key.encode()).decode()
             with db.conn() as c:
@@ -215,7 +249,7 @@ def make_router(current_user):
         product = not design and (d.product or is_product(text, d.images))
         general = not design and not product and len(q.split()) >= 3 and not PERSONAL.search(q)
         with db.conn() as c:
-            info, own = usage(c, u), d.key.strip() or saved_key(c, u)
+            info, own = usage(c, u), clean(d.key) or saved_key(c, u)
             hit = cache_lookup(c, q) if general else None
         if hit:
             return {"reply": hit["answer"], "cached": True, "model": hit["model_used"], "actions": [], "usage": info}
